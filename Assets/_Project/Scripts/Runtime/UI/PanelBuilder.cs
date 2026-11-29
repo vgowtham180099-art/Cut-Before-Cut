@@ -90,6 +90,34 @@ namespace CutBeforeYouCut.UI
             return toggle;
         }
 
+        public static Button Button(RectTransform content, string name, string label, Action onClick)
+        {
+            var go = new GameObject("Button_" + name, typeof(RectTransform));
+            go.transform.SetParent(content, false);
+            go.AddComponent<LayoutElement>().minHeight = 30;
+            var img = go.AddComponent<Image>();
+            img.color = new Color(0.18f, 0.32f, 0.42f);
+            var b = go.AddComponent<Button>();
+            b.targetGraphic = img;
+            var colors = b.colors;
+            colors.highlightedColor = new Color(0.8f, 0.9f, 1f);
+            colors.pressedColor = new Color(0.6f, 0.75f, 0.85f);
+            b.colors = colors;
+            b.onClick.AddListener(() => onClick());
+
+            var labelGo = new GameObject("Label", typeof(RectTransform));
+            labelGo.transform.SetParent(go.transform, false);
+            var lrt = (RectTransform)labelGo.transform;
+            lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
+            lrt.offsetMin = lrt.offsetMax = Vector2.zero;
+            var t = labelGo.AddComponent<TextMeshProUGUI>();
+            t.text = label;
+            t.fontSize = 13;
+            t.alignment = TextAlignmentOptions.Center;
+            t.raycastTarget = false;
+            return b;
+        }
+
         public static void ClearFrom(RectTransform content, int keepFirst)
         {
             for (int i = content.childCount - 1; i >= keepFirst; i--) Overlay.SafeDestroy(content.GetChild(i).gameObject);

@@ -346,6 +346,7 @@ GameObject:
   m_Component:
   - component: {fileID: 539029134}
   - component: {fileID: 539029133}
+  - component: {fileID: 539029135}
   m_Layer: 0
   m_Name: Tools
   m_TagString: Untagged
@@ -388,6 +389,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &539029135
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 539029132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4109922cd701ffc48860ff2960ea1c0d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CutBeforeYouCut.Runtime::CutBeforeYouCut.Rehearsal.CuttingPlaneTool
+  Loader: {fileID: 1620818339}
+  ClipShader: {fileID: 4800000, guid: 5a99a02c9455f7245bbba4c60482cf94, type: 3}
+  PlaneSizeMetres: 0.22
 --- !u!1 &553117829
 GameObject:
   m_ObjectHideFlags: 0
@@ -525,6 +541,53 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1198094050
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1198094052}
+  - component: {fileID: 1198094051}
+  m_Layer: 0
+  m_Name: ResectionPanel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1198094051
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1198094050}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e1b8036b3405cb48aab756dfa77c1a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CutBeforeYouCut.Runtime::CutBeforeYouCut.UI.ResectionPanel
+  Loader: {fileID: 1620818339}
+  Cutter: {fileID: 539029135}
+  SizeMetres: {x: 0.46, y: 0.4}
+--- !u!4 &1198094052
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1198094050}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.38268346, y: 0, z: 0, w: 0.9238795}
+  m_LocalPosition: {x: 0, y: 0.8, z: 0.33}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -757,7 +820,7 @@ MonoBehaviour:
   ServerUrl: http://127.0.0.1:8000
   LocalCasesFolder: D:/Cut_Before_You_Cut_XR/sample_cases
   CaseId: ircadb_01
-  TwinVersion: 1
+  TwinVersion: 2
   LoadOnStart: 1
   DisplayScale: 1.4
   SurfaceLayerName: TwinSurface
@@ -1005,3 +1068,4 @@ SceneRoots:
   - {fileID: 553117831}
   - {fileID: 539029134}
   - {fileID: 83457148}
+  - {fileID: 1198094052}

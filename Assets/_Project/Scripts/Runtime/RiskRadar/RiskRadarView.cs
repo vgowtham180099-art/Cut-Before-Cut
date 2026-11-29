@@ -44,8 +44,7 @@ namespace CutBeforeYouCut.RiskRadar
             if (Loader.PatientSpace == null || Loader.Measurements == null) return;
 
             _root = new GameObject("RiskRadar").transform;
-            _root.SetParent(Loader.PatientSpace, false);
-            _root.gameObject.SetActive(Visible);
+            _root.SetParent(Loader.PatientSpace, false); // built active so TextMeshPro initialises; hidden below
 
             foreach (var m in Pairs(Loader.Measurements, ShowWithinMm))
             {
@@ -69,6 +68,7 @@ namespace CutBeforeYouCut.RiskRadar
                 }
                 Shown.Add(m);
             }
+            _root.gameObject.SetActive(Visible);
         }
 
         /// <summary>Distance measurements with closest points, at or below the filter, nearest first.</summary>
