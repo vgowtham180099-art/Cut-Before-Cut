@@ -119,6 +119,54 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &83457146
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 83457148}
+  - component: {fileID: 83457147}
+  m_Layer: 0
+  m_Name: RiskRadarPanel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &83457147
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 83457146}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f12458971becafd488197fd924572549, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CutBeforeYouCut.Runtime::CutBeforeYouCut.UI.RiskRadarPanel
+  Loader: {fileID: 1620818339}
+  Radar: {fileID: 1620818345}
+  Ruler: {fileID: 539029133}
+  SizeMetres: {x: 0.4, y: 0.52}
+--- !u!4 &83457148
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 83457146}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.3007058, z: 0, w: 0.95371693}
+  m_LocalPosition: {x: 0.52, y: 1.3, z: 0.72}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &203640738
 GameObject:
   m_ObjectHideFlags: 0
@@ -283,6 +331,63 @@ MonoBehaviour:
   m_LightEstimation: 0
   m_FacingDirection: 1
   m_RenderMode: 0
+--- !u!4 &418917441 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1670256625, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
+  m_PrefabInstance: {fileID: 418917437}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &539029132
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 539029134}
+  - component: {fileID: 539029133}
+  m_Layer: 0
+  m_Name: Tools
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &539029133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 539029132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38028b3129ad7394f83ab05ef866ffa3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CutBeforeYouCut.Runtime::CutBeforeYouCut.Interaction.RulerTool
+  Loader: {fileID: 1620818339}
+  RayOrigin: {fileID: 418917441}
+  PlaceAction: {fileID: 83097790271614945, guid: c348712bda248c246b8c49b3db54643f, type: 3}
+  SurfaceLayers:
+    serializedVersion: 2
+    m_Bits: 256
+  MaxRayMetres: 3
+  Active: 0
+--- !u!4 &539029134
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 539029132}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &553117829
 GameObject:
   m_ObjectHideFlags: 0
@@ -613,6 +718,7 @@ GameObject:
   - component: {fileID: 1620818342}
   - component: {fileID: 1620818341}
   - component: {fileID: 1620818340}
+  - component: {fileID: 1620818345}
   m_Layer: 0
   m_Name: TwinRoot
   m_TagString: Untagged
@@ -654,6 +760,7 @@ MonoBehaviour:
   TwinVersion: 1
   LoadOnStart: 1
   DisplayScale: 1.4
+  SurfaceLayerName: TwinSurface
 --- !u!114 &1620818340
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -869,6 +976,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: CutBeforeYouCut.Runtime::CutBeforeYouCut.UI.OrientationMarker
   Margin: 0.03
   FontSize: 0.35
+--- !u!114 &1620818345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1620818337}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c3041324b8274844a1bab3c7f8defe3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CutBeforeYouCut.Runtime::CutBeforeYouCut.RiskRadar.RiskRadarView
+  ShowWithinMm: 10
+  Visible: 1
+  GapColor: {r: 0.3, g: 0.9, b: 1, a: 1}
+  ContactColor: {r: 1, g: 0.55, b: 0.15, a: 1}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -880,3 +1003,5 @@ SceneRoots:
   - {fileID: 1616645801}
   - {fileID: 903434281}
   - {fileID: 553117831}
+  - {fileID: 539029134}
+  - {fileID: 83457148}

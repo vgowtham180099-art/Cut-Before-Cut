@@ -32,6 +32,8 @@ namespace CutBeforeYouCut.Twin
         [Header("Display")]
         [Tooltip("Visual enlargement only. Never used for any number shown to users.")]
         public float DisplayScale = 1f;
+        [Tooltip("Layer for the anatomy's mesh colliders (tools raycast against it).")]
+        public string SurfaceLayerName = "TwinSurface";
 
         public TwinManifest Manifest { get; private set; }
         public MeasurementsDoc Measurements { get; private set; }
@@ -47,18 +49,38 @@ namespace CutBeforeYouCut.Twin
             if (LoadOnStart) await LoadAsync();
         }
 
-        string PackageUri(string relative)
+        /// <summary>Where one load reads from. Fixed for the whole load so a mid-load change can never mix twins.</summary>
+        readonly struct PackageRef
         {
-            if (Source == SourceKind.Server)
-                return $"{ServerUrl.TrimEnd('/')}/cases/{UnityWebRequest.EscapeURL(CaseId)}/twins/{TwinVersion}/files/{relative}";
-            var root = LocalCasesFolder.Replace('\\', '/').TrimEnd('/');
-            return $"file:///{root}/twin_{CaseId}_v{TwinVersion}/{relative}";
+            public readonly SourceKind Source;
+            public readonly string Server, Folder, CaseId;
+            public readonly int Version;
+
+            public PackageRef(TwinLoader l)
+            {
+                Source = l.Source; Server = l.ServerUrl; Folder = l.LocalCasesFolder; CaseId = l.CaseId; Version = l.TwinVersion;
+            }
+
+            public string Uri(string relative)
+            {
+                if (Source == SourceKind.Server)
+                    return $"{Server.TrimEnd('/')}/cases/{UnityWebRequest.EscapeURL(CaseId)}/twins/{Version}/files/{relative}";
+                var root = Folder.Replace('\\', '/').TrimEnd('/');
+                return $"file:///{root}/twin_{CaseId}_v{Version}/{relative}";
+            }
         }
 
+        PackageRef _pkg;
+        bool _reloadRequested;
+
+        string PackageUri(string relative) => _pkg.Uri(relative);
+
+        /// <summary>Loads the twin named by CaseId/TwinVersion. If a load is running, this one runs right after it.</summary>
         public async Task LoadAsync()
         {
-            if (IsLoading) return;
+            if (IsLoading) { _reloadRequested = true; return; }
             IsLoading = true;
+            _pkg = new PackageRef(this);
             LoadErrors.Clear();
             Structures.Clear();
             if (PatientSpace != null) Destroy(PatientSpace.gameObject);
@@ -69,6 +91,8 @@ namespace CutBeforeYouCut.Twin
             try
             {
                 Manifest = TwinManifest.Parse(Encoding.UTF8.GetString(await Download(PackageUri("manifest.json"))));
+                if (Manifest.CaseId != _pkg.CaseId || Manifest.TwinVersion != _pkg.Version)
+                    throw new InvalidOperationException($"manifest is for {Manifest.CaseId} v{Manifest.TwinVersion}, expected {_pkg.CaseId} v{_pkg.Version}");
                 try
                 {
                     Measurements = MeasurementsDoc.Parse(Encoding.UTF8.GetString(await Download(PackageUri("measurements.json"))));
@@ -97,6 +121,12 @@ namespace CutBeforeYouCut.Twin
                 IsLoading = false;
                 Loaded?.Invoke(this);
             }
+
+            if (_reloadRequested)
+            {
+                _reloadRequested = false;
+                await LoadAsync();
+            }
         }
 
         async Task LoadStructure(StructureInfo s)
@@ -115,6 +145,15 @@ namespace CutBeforeYouCut.Twin
                 throw new InvalidOperationException("glTF import failed");
             }
             await gltf.InstantiateMainSceneAsync(go.transform);
+
+            // Exact surface colliders so tools (ruler, later cutting) can hit the anatomy itself.
+            int layer = LayerMask.NameToLayer(SurfaceLayerName);
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+            {
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                if (layer >= 0) mf.gameObject.layer = layer;
+            }
 
             var node = go.AddComponent<StructureNode>();
             node.Id = s.Id;
