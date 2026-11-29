@@ -39,7 +39,7 @@ Check http://127.0.0.1:8000/cases lists the twins.
    (the orange arrow points to the side that would be removed; the model is clipped there as a preview).
    "Compute volumes" asks the backend for resected/remnant volume, tumour status and margins, and the vessels the
    cut crosses. Moving the plane marks the result out of date. "Save as plan" stores an immutable revision under
-   `sample_cases	win_<case>_v2\plans\`. Up to 3 planes are supported by the API (Unity uses 1 for now).
+   `sample_cases\twin_<case>_v2\plans\`. Up to 3 planes are supported by the API (Unity uses 1 for now).
 6. To show another case, select `TwinRoot` and change **Case Id** on the Twin Loader (e.g. `ircadb_04`, `phantom_01`).
    Set **Source** to `Local Folder` to load straight from `sample_cases` without the backend.
 
