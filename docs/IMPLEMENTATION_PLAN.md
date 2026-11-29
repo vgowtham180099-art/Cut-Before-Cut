@@ -215,6 +215,8 @@ React + OHIF web workspace, in-app segmentation correction, PostgreSQL/object st
 
 ## 8. Open questions (yours to decide)
 
+> **Decided 2026-11-29:** the user approved all defaults below (Meta Quest 3, XR-first, mixed reality, controllers + hands, files first then FastAPI, separate repos, solo dev with first demo at end of M2, public datasets only).
+
 | # | Question | My default if you don't decide |
 |---|---|---|
 | **Q1** | **Target headset?** Meta Quest 3/3S (standalone), PC VR (e.g. Quest via Link, Index), Apple Vision Pro, HoloLens 2/Magic Leap 2, or other. | **Meta Quest 3** standalone via OpenXR, with Link for fast iteration. |
