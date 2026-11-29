@@ -1,0 +1,10 @@
+{
+  "description": "Shared test table for ADR 0001. lps_mm -> unity_m and gltf_m. Used by Python and Unity tests.",
+  "landmarks": [
+    { "name": "origin",          "lps_mm": [0, 0, 0],          "unity_m": [0, 0, 0],            "gltf_m": [0, 0, 0] },
+    { "name": "patient_left",    "lps_mm": [100, 0, 0],        "unity_m": [0.1, 0, 0],          "gltf_m": [-0.1, 0, 0] },
+    { "name": "patient_posterior","lps_mm": [0, 100, 0],       "unity_m": [0, 0, 0.1],          "gltf_m": [0, 0, 0.1] },
+    { "name": "patient_superior","lps_mm": [0, 0, 100],        "unity_m": [0, 0.1, 0],          "gltf_m": [0, 0.1, 0] },
+    { "name": "mixed",           "lps_mm": [-25.5, 40, 1200],  "unity_m": [-0.0255, 1.2, 0.04], "gltf_m": [0.0255, 1.2, 0.04] }
+  ]
+}

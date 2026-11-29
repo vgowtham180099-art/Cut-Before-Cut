@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cbyc.local/schemas/measurements.schema.json",
+  "title": "Backend measurements for a twin version",
+  "description": "Authoritative values only (ADR 0002). All positions in DICOM LPS mm.",
+  "type": "object",
+  "required": ["schema_version", "case_id", "twin_version", "measurements"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "case_id": { "type": "string" },
+    "twin_version": { "type": "integer" },
+    "measurements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "value", "unit", "method", "method_version"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": ["volume", "min_distance", "surface_margin"] },
+          "structures": { "type": "array", "items": { "type": "string" } },
+          "value": { "type": "number" },
+          "unit": { "enum": ["mm", "mL"] },
+          "method": { "type": "string" },
+          "method_version": { "type": "string" },
+          "closest_points_lps_mm": {
+            "type": "array",
+            "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+            "maxItems": 2
+          },
+          "warnings": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

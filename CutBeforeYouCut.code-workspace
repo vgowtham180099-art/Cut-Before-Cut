@@ -1,0 +1,23 @@
+{
+  "folders": [
+    { "name": "Workspace (docs, pipeline, backend)", "path": "." },
+    { "name": "Unity client", "path": "D:/Unity/Projects/Cut_Before_You_Cut_XR" }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/Library": true,
+      "**/Temp": true,
+      "**/Logs": true,
+      "**/*.meta": true,
+      "**/.venv": true
+    },
+    "json.schemas": [
+      { "fileMatch": ["**/manifest.json"], "url": "./contracts/schemas/twin-manifest.schema.json" },
+      { "fileMatch": ["**/measurements.json"], "url": "./contracts/schemas/measurements.schema.json" },
+      { "fileMatch": ["**/plans/*.json"], "url": "./contracts/schemas/resection-plan.schema.json" }
+    ]
+  },
+  "extensions": {
+    "recommendations": ["visualstudiotoolsforunity.vstuc", "ms-dotnettools.csharp", "ms-python.python", "ms-python.vscode-pylance"]
+  }
+}

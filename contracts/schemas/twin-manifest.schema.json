@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cbyc.local/schemas/twin-manifest.schema.json",
+  "title": "Twin package manifest",
+  "description": "Immutable description of one version of a patient-specific anatomical twin. Coordinates follow docs/adr/0001-coordinate-frames.md.",
+  "type": "object",
+  "required": ["schema_version", "case_id", "twin_version", "coordinate_frame", "source", "pipeline", "structures", "created_at"],
+  "properties": {
+    "schema_version": { "const": "0.1" },
+    "case_id": { "type": "string", "description": "Pseudonymised case identifier. Never a patient name or MRN." },
+    "twin_version": { "type": "integer", "minimum": 1 },
+    "parent_twin_version": { "type": ["integer", "null"] },
+    "created_at": { "type": "string", "format": "date-time" },
+    "research_only": { "type": "boolean", "default": true },
+    "coordinate_frame": {
+      "type": "object",
+      "required": ["authoritative", "units", "mesh_export"],
+      "properties": {
+        "authoritative": { "const": "DICOM_LPS" },
+        "units": { "const": "mm" },
+        "mesh_export": { "const": "GLTF_RSP_METRES", "description": "GLB vertices are (-L, S, P) * 0.001, see ADR 0001." }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": ["modality"],
+      "properties": {
+        "modality": { "enum": ["CT", "MR"] },
+        "dataset": { "type": "string", "description": "e.g. 3D-IRCADb-01, LiTS, MSD-Task03" },
+        "study_instance_uid_hash": { "type": "string" },
+        "series_instance_uid_hash": { "type": "string" },
+        "voxel_spacing_mm": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+        "dimensions": { "type": "array", "items": { "type": "integer" }, "minItems": 3, "maxItems": 3 },
+        "validation_warnings": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "pipeline": {
+      "type": "object",
+      "required": ["version"],
+      "properties": {
+        "version": { "type": "string" },
+        "segmentation_model": { "type": "string" },
+        "mesh_method": { "type": "string" }
+      }
+    },
+    "structures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "label", "mesh", "review_status"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "type": { "enum": ["organ", "tumor", "vessel", "other"] },
+          "label": { "type": "string" },
+          "mesh": { "type": "string", "description": "Relative path to a GLB inside the package." },
+          "sha256": { "type": "string" },
+          "color_rgba": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 4, "maxItems": 4 },
+          "review_status": { "enum": ["ai_unreviewed", "in_review", "reviewed", "rejected"] },
+          "reviewer": { "type": ["string", "null"] },
+          "triangle_count": { "type": "integer" }
+        }
+      }
+    }
+  }
+}
