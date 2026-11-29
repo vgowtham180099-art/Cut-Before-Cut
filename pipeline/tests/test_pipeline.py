@@ -103,3 +103,12 @@ def test_tumour_touching_vessel_reports_zero_with_warning(tmp_path):
 ])
 def test_ircadb_name_mapping(folder, expected):
     assert map_name(folder) == expected
+
+
+def test_independent_crosscheck_agrees(axial, tmp_path_factory):
+    from cbyc_pipeline.crosscheck import crosscheck
+    pkg, _ = axial
+    raw = pkg.parents[1] / "raw" / "phantom_axial"
+    result = crosscheck(pkg, raw / "ct.nii.gz", raw / "labels")
+    assert result["total"] == 7
+    assert result["passed"] == result["total"], [r for r in result["rows"] if not r["pass"]]

@@ -31,7 +31,11 @@ Check http://127.0.0.1:8000/cases lists the twins.
    - `Tab`: switch between left controller, right controller and head
    - `G` (grip): grab the twin; hold grip on both controllers to scale it with two hands
    - left click (trigger) on the panel: tick structures on and off
-3. To show another case, select `TwinRoot` and change **Case Id** on the Twin Loader (e.g. `ircadb_04`, `phantom_01`).
+3. **Risk Radar** (right-hand panel): cyan lines join the backend's closest points between each tumour and the
+   vessels or liver capsule, for pairs within 10 mm; orange dots mark contact. Values come from the backend only.
+4. **Ruler (preview)**: tick "Ruler" on the Risk Radar panel, aim the right controller at a surface and pull the
+   trigger twice. The magenta value is a preview computed in Unity: it is not saved or reported (ADR 0002).
+5. To show another case, select `TwinRoot` and change **Case Id** on the Twin Loader (e.g. `ircadb_04`, `phantom_01`).
    Set **Source** to `Local Folder` to load straight from `sample_cases` without the backend.
 
 ## Tests
@@ -39,7 +43,10 @@ Check http://127.0.0.1:8000/cases lists the twins.
 cd D:\Cut_Before_You_Cut_XR\pipeline; .venv\Scripts\python -m pytest -q   # 23 tests
 cd D:\Cut_Before_You_Cut_XR\backend;  .venv\Scripts\python -m pytest -q   # 3 tests
 ```
-Unity: Window > General > Test Runner > EditMode (6 tests).
+Unity: Window > General > Test Runner > EditMode (9 tests).
+
+Independent measurement cross-check (M3): `docs/validation/M3_measurement_crosscheck.md`, 63/63 measurements on
+the phantom and 3 patients agree with a separate voxel-based implementation within one voxel diagonal.
 
 ## Known limitations
 - Not yet run on a Quest 3. Android builds need the headset; on device, an http backend also needs cleartext
