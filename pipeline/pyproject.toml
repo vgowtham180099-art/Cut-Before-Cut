@@ -1,6 +1,6 @@
 [project]
 name = "cbyc-pipeline"
-version = "0.1.0"
+version = "0.2.0"
 description = "Cut Before You Cut offline twin pipeline (research prototype, not for clinical use)"
 requires-python = ">=3.11"
 dependencies = [

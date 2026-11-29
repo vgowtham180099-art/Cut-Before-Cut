@@ -9,10 +9,10 @@ Research prototype, not for clinical use.
 | XR packages | Unity project | OpenXR 1.18, Meta OpenXR 2.7, XRI 3.7 (+ Starter Assets, Interaction Simulator), XR Hands 1.10, glTFast 6.21 |
 | Python 3.12 | `%LOCALAPPDATA%\Programs\Python\Python312` | installed with winget |
 | Pipeline env | `pipeline\.venv` | numpy, SimpleITK, pydicom, scikit-image, scipy, trimesh, rtree, fast-simplification, jsonschema, pytest |
-| Backend env | `backend\.venv` | FastAPI, uvicorn, httpx, pytest |
+| Backend env | `backend\.venv` | FastAPI, uvicorn, jsonschema, the pipeline package (editable), httpx, pytest |
 | Liver data | `data\ircadb\` (git-ignored) | 3D-IRCADb-01 patients 1, 2, 4. CC BY-NC-ND 4.0: research only, do not redistribute derived models |
 
-## 1. Build twin packages (already done for phantom_01, ircadb_01, ircadb_02, ircadb_04)
+## 1. Build twin packages (done for phantom_01, ircadb_01, ircadb_02, ircadb_04; v2 includes the masks needed for resection)
 ```powershell
 cd D:\Cut_Before_You_Cut_XR\pipeline
 .venv\Scripts\python -m cbyc_pipeline.cli ircadb --patient ..\data\ircadb\3Dircadb1.1 --case-id ircadb_01
@@ -35,20 +35,27 @@ Check http://127.0.0.1:8000/cases lists the twins.
    vessels or liver capsule, for pairs within 10 mm; orange dots mark contact. Values come from the backend only.
 4. **Ruler (preview)**: tick "Ruler" on the Risk Radar panel, aim the right controller at a surface and pull the
    trigger twice. The magenta value is a preview computed in Unity: it is not saved or reported (ADR 0002).
-5. To show another case, select `TwinRoot` and change **Case Id** on the Twin Loader (e.g. `ircadb_04`, `phantom_01`).
+5. **Virtual resection** (panel below the twin): tick "Cutting plane", grab the cyan plane and move or tilt it
+   (the orange arrow points to the side that would be removed; the model is clipped there as a preview).
+   "Compute volumes" asks the backend for resected/remnant volume, tumour status and margins, and the vessels the
+   cut crosses. Moving the plane marks the result out of date. "Save as plan" stores an immutable revision under
+   `sample_cases	win_<case>_v2\plans\`. Up to 3 planes are supported by the API (Unity uses 1 for now).
+6. To show another case, select `TwinRoot` and change **Case Id** on the Twin Loader (e.g. `ircadb_04`, `phantom_01`).
    Set **Source** to `Local Folder` to load straight from `sample_cases` without the backend.
 
 ## Tests
 ```powershell
-cd D:\Cut_Before_You_Cut_XR\pipeline; .venv\Scripts\python -m pytest -q   # 23 tests
-cd D:\Cut_Before_You_Cut_XR\backend;  .venv\Scripts\python -m pytest -q   # 3 tests
+cd D:\Cut_Before_You_Cut_XR\pipeline; .venv\Scripts\python -m pytest -q   # 40 tests
+cd D:\Cut_Before_You_Cut_XR\backend;  .venv\Scripts\python -m pytest -q   # 10 tests
 ```
-Unity: Window > General > Test Runner > EditMode (9 tests).
+Unity: Window > General > Test Runner > EditMode (12 tests).
 
 Independent measurement cross-check (M3): `docs/validation/M3_measurement_crosscheck.md`, 63/63 measurements on
 the phantom and 3 patients agree with a separate voxel-based implementation within one voxel diagonal.
 
 ## Known limitations
+- The cut preview clips the surfaces but does not draw solid caps on the cut face; the opened interior is shaded
+  darker instead. The volumes are unaffected (they come from the voxel masks).
 - Not yet run on a Quest 3. Android builds need the headset; on device, an http backend also needs cleartext
   traffic allowed or HTTPS (to do before device testing).
 - Some vessel and liver meshes stay above the Quest triangle budget (up to ~180k triangles) because decimating

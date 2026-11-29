@@ -1,5 +1,8 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
+jsonschema>=4.21
+# authoritative geometry lives in the pipeline package
+-e ../pipeline
 # tests
 httpx>=0.27
 pytest>=8

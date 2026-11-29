@@ -55,6 +55,8 @@
           "label": { "type": "string" },
           "mesh": { "type": "string", "description": "Relative path to a GLB inside the package." },
           "sha256": { "type": "string" },
+          "mask": { "type": "string", "description": "Relative path to the reviewed voxel mask (NIfTI, CT grid). Source for authoritative measurements and resection." },
+          "mask_sha256": { "type": "string" },
           "color_rgba": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 4, "maxItems": 4 },
           "review_status": { "enum": ["ai_unreviewed", "in_review", "reviewed", "rejected"] },
           "reviewer": { "type": ["string", "null"] },

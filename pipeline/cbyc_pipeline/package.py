@@ -9,6 +9,7 @@ from pathlib import Path
 
 import jsonschema
 import numpy as np
+import SimpleITK as sitk
 import trimesh
 
 from . import __version__
@@ -63,6 +64,7 @@ def write_package(
     measurements: list[dict],
     source: dict,
     segmentation_model: str,
+    masks: dict | None = None,  # structure id -> SimpleITK mask (reviewed), used by the resection engine
 ) -> Path:
     if not _CASE_ID.match(case_id):
         raise ValueError("case_id may only contain letters, digits, '_' and '-'")
@@ -73,10 +75,18 @@ def write_package(
     (tmp / "structures").mkdir(parents=True, exist_ok=False)
 
     entries = []
+    if masks:
+        (tmp / "masks").mkdir()
     for s in structures:
         rel = f"structures/{s['id']}.glb"
         tris = write_glb(s["mesh"], s["spec"].color_rgba, tmp / rel)
+        mask_entry = {}
+        if masks and s["id"] in masks:
+            mrel = f"masks/{s['id']}.nii.gz"
+            sitk.WriteImage(sitk.Cast(masks[s["id"]] > 0, sitk.sitkUInt8), str(tmp / mrel), useCompression=True)
+            mask_entry = {"mask": mrel, "mask_sha256": sha256(tmp / mrel)}
         entries.append({
+            **mask_entry,
             "id": s["id"],
             "type": s["spec"].type,
             "label": s["spec"].label,

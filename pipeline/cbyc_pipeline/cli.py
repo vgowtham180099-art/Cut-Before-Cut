@@ -88,7 +88,7 @@ def build(ct_path: Path, labels_dir: Path, case_id: str, out_root: Path, dataset
         "dimensions": list(report.dimensions),
         "validation_warnings": warnings,
     }
-    pkg = write_package(out_root, case_id, structures, measurements, source, segmentation_model)
+    pkg = write_package(out_root, case_id, structures, measurements, source, segmentation_model, masks=masks)
     _log(f"wrote {pkg} in {time.perf_counter() - t0:.1f}s")
     for m in measurements:
         _log(f"  {m['id']}: {m['value']} {m['unit']}")

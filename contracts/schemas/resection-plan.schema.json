@@ -33,7 +33,30 @@
       "properties": {
         "resected_volume_ml": { "type": "number" },
         "remnant_volume_ml": { "type": "number" },
+        "total_volume_ml": { "type": "number" },
         "remnant_fraction": { "type": "number" },
+        "target_structure": { "type": "string" },
+        "tumours": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["structure", "status", "fraction_resected"],
+            "properties": {
+              "structure": { "type": "string" },
+              "status": { "enum": ["removed", "kept", "split by cut"] },
+              "fraction_resected": { "type": "number", "minimum": 0, "maximum": 1 },
+              "margin_to_cut_mm": { "type": ["number", "null"] }
+            }
+          }
+        },
+        "transected_vessels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["structure"],
+            "properties": { "structure": { "type": "string" }, "cut_surface_voxels": { "type": "integer" } }
+          }
+        },
         "method": { "type": "string" },
         "method_version": { "type": "string" },
         "computed_at": { "type": "string", "format": "date-time" },
