@@ -11,3 +11,6 @@ sample_cases/*
 *.nii
 *.nii.gz
 *.nrrd
+
+# downloaded datasets (CC BY-NC-ND, never redistributed)
+data/

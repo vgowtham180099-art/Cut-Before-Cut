@@ -58,6 +58,14 @@ def masks_cross(a: sitk.Image, b: sitk.Image) -> bool:
     return bool(a_outside_b and b_outside_a)
 
 
+def reaches_outside(inner: sitk.Image, outer: sitk.Image) -> bool:
+    """True if `inner` (e.g. a tumour) abuts voxels outside `outer` (e.g. the liver), i.e. touches its surface."""
+    from scipy import ndimage
+    vi = sitk.GetArrayViewFromImage(inner) > 0
+    vo = sitk.GetArrayViewFromImage(outer) > 0
+    return bool(np.logical_and(ndimage.binary_dilation(vi), ~vo).any())
+
+
 def masks_touch(a: sitk.Image, b: sitk.Image) -> bool:
     """True if two structures share or abut voxels (6-connected), e.g. a tumour invading a vessel."""
     va = sitk.GetArrayViewFromImage(a) > 0
@@ -95,6 +103,8 @@ def build_measurements(masks: dict[str, sitk.Image], meshes: dict[str, trimesh.T
             warn = None
             if masks_cross(masks[t], masks[o]):
                 d, warn = 0.0, "Tumour extends beyond the liver surface."
+            elif reaches_outside(masks[t], masks[o]):
+                d, warn = 0.0, "Tumour reaches the liver capsule (subcapsular, no measurable margin)."
             out.append(_distance(f"surface_margin_{t}_{o}", "surface_margin", [t, o], d, pa, pb, warn))
     return out
 

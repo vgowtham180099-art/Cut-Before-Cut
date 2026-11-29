@@ -51,10 +51,25 @@ def mask_to_mesh(
         # Taubin smoothing removes the voxel staircase without shrinking the volume much.
         trimesh.smoothing.filter_taubin(mesh, lamb=0.5, nu=-0.53, iterations=smoothing_iterations)
     if target_faces and len(mesh.faces) > target_faces:
-        mesh = mesh.simplify_quadric_decimation(face_count=target_faces)
+        mesh = _decimate_keep_closed(mesh, target_faces)
     if not mesh.is_winding_consistent:
         mesh.fix_normals()
     _ensure_outward(mesh)
+    return mesh
+
+
+def _decimate_keep_closed(mesh: trimesh.Trimesh, target_faces: int) -> trimesh.Trimesh:
+    """Quadric decimation that keeps a closed surface closed (needed for cutting and inside tests later).
+
+    Tries progressively gentler settings, then a larger face budget; returns the undecimated mesh if all fail.
+    """
+    if not mesh.is_watertight:
+        return mesh.simplify_quadric_decimation(face_count=target_faces)
+    for faces in (target_faces, target_faces * 2):
+        for aggression in (7, 3, 1):
+            d = mesh.simplify_quadric_decimation(face_count=faces, aggression=aggression)
+            if d.is_watertight:
+                return d
     return mesh
 
 
