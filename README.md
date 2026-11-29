@@ -15,7 +15,7 @@ Unity client: `D:\Unity\Projects\Cut_Before_You_Cut_XR` (Unity 6.3, URP, OpenXR,
 Open both folders together with `CutBeforeYouCut.code-workspace`.
 
 ## Prerequisites still to install on this PC
-- Python 3.11+ (needed for `pipeline/` and `backend/`)
+- ~~Python~~ installed: Python 3.12 (user scope, via winget); pipeline venv in `pipeline/.venv`
 - 3D Slicer (segmentation review/correction in M1)
 - Docker Desktop (optional, later)
 
