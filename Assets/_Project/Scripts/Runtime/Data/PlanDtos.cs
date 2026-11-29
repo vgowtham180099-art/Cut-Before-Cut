@@ -91,3 +91,47 @@ namespace CutBeforeYouCut.Data
         [JsonProperty("remnant_fraction")] public double? RemnantFraction;
     }
 }
+
+namespace CutBeforeYouCut.Data
+{
+    [Serializable]
+    public class CompareCell
+    {
+        [JsonProperty("status")] public string Status;
+        [JsonProperty("margin_to_cut_mm")] public double? MarginToCutMm;
+        [JsonProperty("fraction_resected")] public double FractionResected;
+    }
+
+    [Serializable]
+    public class CompareRow
+    {
+        [JsonProperty("plan_id")] public string PlanId;
+        [JsonProperty("name")] public string Name;
+        [JsonProperty("revision")] public int Revision;
+        [JsonProperty("planes")] public int Planes;
+        [JsonProperty("resected_volume_ml")] public double? ResectedVolumeMl;
+        [JsonProperty("remnant_volume_ml")] public double? RemnantVolumeMl;
+        [JsonProperty("remnant_fraction")] public double? RemnantFraction;
+        [JsonProperty("tumours")] public Dictionary<string, CompareCell> Tumours = new();
+        [JsonProperty("transected_vessels")] public List<string> TransectedVessels = new();
+        [JsonProperty("warnings")] public List<string> Warnings = new();
+    }
+
+    [Serializable]
+    public class CompareResponse
+    {
+        [JsonProperty("tumour_ids")] public List<string> TumourIds = new();
+        [JsonProperty("labels")] public Dictionary<string, string> Labels = new();
+        [JsonProperty("rows")] public List<CompareRow> Rows = new();
+    }
+
+    [Serializable]
+    public class TwinVersionInfo
+    {
+        [JsonProperty("twin_version")] public int TwinVersion;
+        [JsonProperty("parent_twin_version")] public int? ParentTwinVersion;
+        [JsonProperty("created_at")] public string CreatedAt;
+        [JsonProperty("has_masks")] public bool HasMasks;
+        [JsonProperty("plans")] public int Plans;
+    }
+}

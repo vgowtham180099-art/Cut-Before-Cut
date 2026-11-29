@@ -27,6 +27,19 @@ namespace CutBeforeYouCut.UI
         bool _stale = true, _busy;
         int _planCounter;
 
+        /// <summary>Raised after a plan is saved on the backend.</summary>
+        public event Action PlanSaved;
+
+        /// <summary>Shows a stored (saved) result for the plane currently placed from that plan.</summary>
+        public void ShowStored(PlanDoc plan)
+        {
+            _last = plan.Results;
+            _stale = false;
+            _status.text = $"Showing saved plan \"{plan.Name}\" (revision {plan.Revision})" +
+                           (plan.Planes.Count > 1 ? $"; {plan.Planes.Count} planes, the preview shows the first." : ".");
+            _results.text = Format(plan.Results, plan.ComputeMs);
+        }
+
         public ResectionResult LastResult => _last;
         public bool IsStale => _stale;
         public bool IsBusy => _busy;
@@ -95,6 +108,7 @@ namespace CutBeforeYouCut.UI
                     r = doc.Results; ms = doc.ComputeMs;
                     _status.text = $"Saved \"{doc.Name}\" (id {doc.PlanId}, revision {doc.Revision}).";
                     await RefreshPlans();
+                    PlanSaved?.Invoke();
                 }
                 else
                 {

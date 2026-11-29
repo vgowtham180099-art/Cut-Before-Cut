@@ -102,6 +102,7 @@ namespace CutBeforeYouCut.Rehearsal
             var dir = PatientCoordinates.LpsDirectionToUnity(new Vector3(plane.NormalLps[0], plane.NormalLps[1], plane.NormalLps[2]));
             _gizmo.localPosition = local;
             _gizmo.localRotation = Quaternion.FromToRotation(Vector3.up, dir);
+            _lastPose = new Pose(local, _gizmo.localRotation); // a loaded plan is not a user move
         }
 
         public Transform Gizmo => _gizmo;
