@@ -9,7 +9,7 @@ Research prototype, not for clinical use.
 | XR packages | Unity project | OpenXR 1.18, Meta OpenXR 2.7, XRI 3.7 (+ Starter Assets, Interaction Simulator), XR Hands 1.10, glTFast 6.21 |
 | Python 3.12 | `%LOCALAPPDATA%\Programs\Python\Python312` | installed with winget |
 | Pipeline env | `pipeline\.venv` | numpy, SimpleITK, pydicom, scikit-image, scipy, trimesh, rtree, fast-simplification, jsonschema, pytest |
-| Backend env | `backend\.venv` | FastAPI, uvicorn, jsonschema, the pipeline package (editable), httpx, pytest |
+| Backend env | `backend\.venv` | FastAPI, uvicorn, jsonschema, reportlab, the pipeline package (editable), httpx, pytest |
 | Liver data | `data\ircadb\` (git-ignored) | 3D-IRCADb-01 patients 1, 2, 4. CC BY-NC-ND 4.0: research only, do not redistribute derived models |
 
 ## 1. Build twin packages (done for phantom_01, ircadb_01, ircadb_02, ircadb_04; v2 includes the masks needed for resection)
@@ -40,20 +40,26 @@ Check http://127.0.0.1:8000/cases lists the twins.
    "Compute volumes" asks the backend for resected/remnant volume, tumour status and margins, and the vessels the
    cut crosses. Moving the plane marks the result out of date. "Save as plan" stores an immutable revision under
    `sample_cases\twin_<case>_v2\plans\`. Up to 3 planes are supported by the API (Unity uses 1 for now).
-6. To show another case, select `TwinRoot` and change **Case Id** on the Twin Loader (e.g. `ircadb_04`, `phantom_01`).
+6. **Plans and comparison** (panel lower right): lists the saved plans for this twin with a side-by-side
+   comparison of their latest revisions. "Show" puts a plan back on the model with its stored backend result.
+   "Export report" saves a PDF and a JSON report (also kept under `sample_caseseports` and recorded in the audit log).
+   API equivalents: `/cases/<case>/twins/<v>/compare`, `/report.pdf`, `/report.json`, `/cases/<case>/audit`, `/cases/<case>/twins`.
+7. To show another case, select `TwinRoot` and change **Case Id** on the Twin Loader (e.g. `ircadb_04`, `phantom_01`).
    Set **Source** to `Local Folder` to load straight from `sample_cases` without the backend.
 
 ## Tests
 ```powershell
-cd D:\Cut_Before_You_Cut_XR\pipeline; .venv\Scripts\python -m pytest -q   # 40 tests
-cd D:\Cut_Before_You_Cut_XR\backend;  .venv\Scripts\python -m pytest -q   # 10 tests
+cd D:\Cut_Before_You_Cut_XR\pipeline; .venv\Scripts\python -m pytest -q   # 41 tests
+cd D:\Cut_Before_You_Cut_XR\backend;  .venv\Scripts\python -m pytest -q   # 15 tests
 ```
-Unity: Window > General > Test Runner > EditMode (12 tests).
+Unity: Window > General > Test Runner > EditMode (15 tests).
 
 Independent measurement cross-check (M3): `docs/validation/M3_measurement_crosscheck.md`, 63/63 measurements on
 the phantom and 3 patients agree with a separate voxel-based implementation within one voxel diagonal.
 
 ## Known limitations
+See also `docs/MVP_STATUS.md` for the status against the MVP list.
+- No accounts yet: the audit log records the name the client sends (`X-CBYC-User`).
 - The cut preview clips the surfaces but does not draw solid caps on the cut face; the opened interior is shaded
   darker instead. The volumes are unaffected (they come from the voxel masks).
 - Not yet run on a Quest 3. Android builds need the headset; on device, an http backend also needs cleartext

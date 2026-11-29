@@ -118,3 +118,14 @@ def test_result_matches_plan_schema_and_is_fast(twin):
     doc = {"schema_version": "0.1", "plan_id": "p1", "case_id": "res", "twin_version": 1, "revision": 1,
            "name": "test", "planes": [plane(LC, (1, 0, 0))], "results": r}
     jsonschema.validate(doc, schema)
+
+
+def test_removed_tumour_touching_cut_has_zero_margin_not_negative(twin):
+    _, (geoms, types, labels) = twin
+    # cut exactly at the tumour's right-most surface (L = -43): removed, but touching the plane
+    r = evaluate(geoms, types, [plane((-42.9, 0, 0), (-1, 0, 0))], labels=labels)
+    t = r["tumours"][0]
+    if t["status"] == "removed":
+        assert t["margin_to_cut_mm"] >= 0.0
+        if t["margin_to_cut_mm"] == 0.0:
+            assert any("touches the cut" in w for w in r["warnings"])

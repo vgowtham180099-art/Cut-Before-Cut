@@ -16,7 +16,7 @@ import SimpleITK as sitk
 from .coordinates import voxel_to_lps_mm
 
 METHOD = "voxel_halfspace (partial-volume weighting of voxels on the cut planes)"
-METHOD_VERSION = "2"
+METHOD_VERSION = "3"  # 3: margins of removed tumours clamped at 0 with a warning
 MAX_PLANES = 3
 
 
@@ -109,11 +109,17 @@ def evaluate(geoms: dict[str, MaskGeometry], types: dict[str, str], plane_dicts:
         status = "removed" if frac == 1.0 else ("kept" if frac == 0.0 else "split by cut")
         if status == "split by cut":
             warnings.append(f"{labels.get(sid, sid)} is split by the cut ({frac:.0%} on the resected side).")
+        margin_mm = None
+        if status == "removed":
+            # voxel centres lie half a voxel inside the tumour surface; a margin below that is not measurable
+            margin_mm = round(max(0.0, margin - 0.5 * g.voxel_diag_mm), 2)
+            if margin_mm == 0.0:
+                warnings.append(f"{labels.get(sid, sid)} is removed but touches the cut (no measurable margin).")
         tumours.append({
             "structure": sid,
             "status": status,
             "fraction_resected": round(frac, 4),
-            "margin_to_cut_mm": round(margin - 0.5 * g.voxel_diag_mm, 2) if status == "removed" else None,
+            "margin_to_cut_mm": margin_mm,
         })
 
     transected = []

@@ -15,13 +15,17 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
+import hashlib
+
 import jsonschema
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
 from cbyc_pipeline import resection
 from cbyc_pipeline.package import CONTRACTS
+
+from . import audit, report
 
 CASES_DIR = Path(os.environ.get("CBYC_CASES_DIR", Path(__file__).resolve().parents[2] / "sample_cases"))
 _PLAN_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -126,9 +130,11 @@ def _revisions(plan_dir: Path) -> list[Path]:
 
 
 @app.post("/cases/{case_id}/twins/{version}/plans", status_code=201)
-def save_plan(case_id: str, version: int, body: PlanIn) -> dict:
+def save_plan(case_id: str, version: int, body: PlanIn,
+              x_cbyc_user: str | None = Header(default=None)) -> dict:
     """Save a plan as a new immutable revision (earlier revisions are never changed)."""
     result, ms = _evaluate(case_id, version, body)
+    actor = x_cbyc_user or body.author or "unknown"
     plan_id = body.plan_id or uuid.uuid4().hex[:12]
     plan_dir = _plans_dir(case_id, version) / plan_id
     with _plan_lock:
@@ -141,7 +147,7 @@ def save_plan(case_id: str, version: int, body: PlanIn) -> dict:
             "twin_version": version,
             "revision": revision,
             "name": body.name,
-            "author": body.author or "unknown",
+            "author": actor,
             "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "target_structure": body.target_structure,
             "planes": [p.model_dump() for p in body.planes],
@@ -150,8 +156,13 @@ def save_plan(case_id: str, version: int, body: PlanIn) -> dict:
         }
         schema = json.loads((CONTRACTS / "resection-plan.schema.json").read_text(encoding="utf-8"))
         jsonschema.validate(doc, schema)
-        with open(plan_dir / f"r{revision:03d}.json", "x", encoding="utf-8") as f:  # never overwrite
+        path = plan_dir / f"r{revision:03d}.json"
+        with open(path, "x", encoding="utf-8") as f:  # never overwrite
             json.dump(doc, f, indent=2)
+    audit.append(CASES_DIR, case_id, actor, "plan_saved", version, {
+        "plan_id": plan_id, "revision": revision, "name": body.name,
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "resected_volume_ml": result["resected_volume_ml"], "remnant_fraction": result["remnant_fraction"]})
     return {**doc, "compute_ms": round(ms, 1)}
 
 
@@ -180,3 +191,103 @@ def get_plan(case_id: str, version: int, plan_id: str) -> list[dict]:
     if not revs:
         raise HTTPException(404, "plan not found")
     return [json.loads(p.read_text(encoding="utf-8")) for p in revs]
+
+
+# ---------------------------------------------------------------- versions, comparison, audit, reports (M5)
+
+def _case_ok(case_id: str) -> None:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", case_id):
+        raise HTTPException(404, "case not found")
+
+
+@app.get("/cases/{case_id}/twins")
+def list_twin_versions(case_id: str) -> list[dict]:
+    """All versions of one case's twin (each immutable), oldest first."""
+    _case_ok(case_id)
+    out = []
+    for m in CASES_DIR.glob(f"twin_{case_id}_v*/manifest.json"):
+        doc = json.loads(m.read_text(encoding="utf-8"))
+        if doc["case_id"] != case_id:
+            continue
+        out.append({"twin_version": doc["twin_version"], "parent_twin_version": doc.get("parent_twin_version"),
+                    "created_at": doc["created_at"], "pipeline_version": doc["pipeline"]["version"],
+                    "structures": len(doc["structures"]),
+                    "has_masks": all("mask" in s for s in doc["structures"]),
+                    "plans": len([p for p in (m.parent / "plans").glob("*") if p.is_dir()]) if (m.parent / "plans").is_dir() else 0})
+    if not out:
+        raise HTTPException(404, "case not found")
+    return sorted(out, key=lambda d: d["twin_version"])
+
+
+def _latest_plans(case_id: str, version: int, plan_ids: list[str] | None) -> list[dict]:
+    root = _plans_dir(case_id, version)
+    dirs = sorted(p for p in root.glob("*") if p.is_dir()) if root.is_dir() else []
+    if plan_ids:
+        bad = [p for p in plan_ids if not _PLAN_ID.match(p)]
+        if bad:
+            raise HTTPException(422, f"bad plan id(s): {bad}")
+        wanted = set(plan_ids)
+        dirs = [d for d in dirs if d.name in wanted]
+        missing = wanted - {d.name for d in dirs}
+        if missing:
+            raise HTTPException(404, f"plan(s) not found: {sorted(missing)}")
+    out = []
+    for d in dirs:
+        revs = _revisions(d)
+        if revs:
+            out.append(json.loads(revs[-1].read_text(encoding="utf-8")))
+    return sorted(out, key=lambda p: p.get("created_at") or "")
+
+
+def _labels(case_id: str, version: int) -> dict[str, str]:
+    man = json.loads((_package_dir(case_id, version) / "manifest.json").read_text(encoding="utf-8"))
+    return {s["id"]: s["label"] for s in man["structures"]}
+
+
+@app.get("/cases/{case_id}/twins/{version}/compare")
+def compare_plans(case_id: str, version: int, plan_ids: str | None = Query(default=None)) -> dict:
+    """Latest revision of each plan side by side. plan_ids: comma-separated; default all plans."""
+    ids = [p for p in plan_ids.split(",") if p] if plan_ids else None
+    return report.compare_rows(_latest_plans(case_id, version, ids), _labels(case_id, version))
+
+
+@app.get("/cases/{case_id}/audit")
+def get_audit(case_id: str) -> dict:
+    _case_ok(case_id)
+    entries = audit.read(CASES_DIR, case_id)
+    ok, msg = audit.verify(entries)
+    return {"intact": ok, "check": msg, "entries": entries}
+
+
+def _report(case_id: str, version: int) -> dict:
+    pkg = _package_dir(case_id, version)
+    manifest = json.loads((pkg / "manifest.json").read_text(encoding="utf-8"))
+    measurements = json.loads((pkg / "measurements.json").read_text(encoding="utf-8"))
+    entries = audit.read(CASES_DIR, case_id)
+    ok, msg = audit.verify(entries)
+    return report.build(manifest, measurements, _latest_plans(case_id, version, None), entries,
+                        msg if ok else "FAILED: " + msg)
+
+
+def _store_report(case_id: str, version: int, suffix: str, data: bytes, actor: str) -> str:
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out = CASES_DIR / "reports" / f"{case_id}_v{version}_{stamp}.{suffix}"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data)
+    digest = hashlib.sha256(data).hexdigest()
+    audit.append(CASES_DIR, case_id, actor, "report_generated", version, {"format": suffix, "file": out.name, "sha256": digest})
+    return out.name
+
+
+@app.get("/cases/{case_id}/twins/{version}/report.json")
+def report_json(case_id: str, version: int, x_cbyc_user: str | None = Header(default=None)) -> Response:
+    data = json.dumps(_report(case_id, version), indent=2).encode("utf-8")
+    name = _store_report(case_id, version, "json", data, x_cbyc_user or "unknown")
+    return Response(data, media_type="application/json", headers={"Content-Disposition": f'inline; filename="{name}"'})
+
+
+@app.get("/cases/{case_id}/twins/{version}/report.pdf")
+def report_pdf(case_id: str, version: int, x_cbyc_user: str | None = Header(default=None)) -> Response:
+    data = report.to_pdf(_report(case_id, version))
+    name = _store_report(case_id, version, "pdf", data, x_cbyc_user or "unknown")
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}"'})

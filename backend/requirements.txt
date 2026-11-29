@@ -1,6 +1,7 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 jsonschema>=4.21
+reportlab>=4.0
 # authoritative geometry lives in the pipeline package
 -e ../pipeline
 # tests
