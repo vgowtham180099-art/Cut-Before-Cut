@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cut Before You Cut: cases</title>
+<style>
+  :root { --bg:#f5f7f9; --panel:#fff; --ink:#1b2a35; --muted:#5d6b76; --line:#d9e0e5; --accent:#1d5f7a;
+          --warn-bg:#fff2d6; --warn:#8a4b00; --ok:#2f7d32; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12181d; --panel:#1a232a; --ink:#e4ebf0; --muted:#9aa8b2;
+          --line:#2b3740; --accent:#5fb3d3; --warn-bg:#3a2c12; --warn:#f2c066; --ok:#7fd083; --bad:#ff8a80; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:1040px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:17px; margin:0 0 12px; }
+  .banner { background:var(--warn-bg); color:var(--warn); border-radius:8px; padding:10px 14px; margin:12px 0 20px; }
+  .grid { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  label { display:block; font-weight:600; margin:10px 0 4px; font-size:13px; }
+  .hint { color:var(--muted); font-weight:400; font-size:12px; }
+  input[type=text], select { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); font:inherit; }
+  input[type=file] { width:100%; font:inherit; color:var(--ink); }
+  button { margin-top:14px; padding:9px 16px; border:0; border-radius:6px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  progress { width:100%; height:10px; margin-top:10px; }
+  .status { margin-top:10px; font-size:13px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; max-height:220px; overflow:auto; font-size:12px; white-space:pre-wrap; margin:8px 0 0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .tablewrap { overflow-x:auto; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cut Before You Cut</h1>
+  <div class="muted">Case intake and twin library</div>
+  <div class="banner"><strong>Research prototype, not for clinical use.</strong> Upload de-identified or public data only:
+    this prototype has no login or access control. Raw uploads are deleted after the twin is built; only their checksums are kept.</div>
+
+  <div class="grid">
+    <section>
+      <h2>Import a scan</h2>
+      <form id="form">
+        <label for="case_id">Case ID <span class="hint">letters, digits, _ or - (never a patient name)</span></label>
+        <input type="text" id="case_id" name="case_id" required pattern="[A-Za-z0-9_\-]{1,48}" placeholder="e.g. ircadb_04_upload">
+        <label for="ct">CT scan <span class="hint">.zip of a DICOM series, or .nii / .nii.gz / .nrrd / .mha</span></label>
+        <input type="file" id="ct" name="ct" required accept=".zip,.nii,.gz,.nrrd,.mha">
+        <label for="masks">Structure masks <span class="hint">.zip: liver.nii.gz, tumor_01.nii.gz, portal_vein... or a 3D-IRCADb MASKS_DICOM folder. A liver mask is required.</span></label>
+        <input type="file" id="masks" name="masks" required accept=".zip">
+        <label for="review_status">Mask review status</label>
+        <select id="review_status" name="review_status">
+          <option value="in_review" selected>In review (not yet confirmed)</option>
+          <option value="reviewed">Reviewed by a qualified reviewer</option>
+          <option value="ai_unreviewed">AI-generated, unreviewed</option>
+        </select>
+        <label for="reviewer">Reviewer / uploader <span class="hint">recorded in the audit log</span></label>
+        <input type="text" id="reviewer" name="reviewer" placeholder="your name or role">
+        <label for="dataset">Dataset / source <span class="hint">optional</span></label>
+        <input type="text" id="dataset" name="dataset" placeholder="e.g. 3D-IRCADb-01">
+        <button type="submit" id="submit">Upload and build twin</button>
+      </form>
+      <progress id="progress" max="100" value="0" hidden></progress>
+      <div class="status" id="status"></div>
+      <pre id="log" hidden></pre>
+    </section>
+
+    <section>
+      <h2>Recent imports</h2>
+      <div class="tablewrap"><table id="jobs"><thead><tr><th>Case</th><th>Status</th><th>Started (UTC)</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </div>
+
+  <section style="margin-top:16px">
+    <h2>Cases <span class="hint">(latest twin version; open them in the XR app's case list)</span></h2>
+    <div class="tablewrap"><table id="cases"><thead><tr>
+      <th>Case</th><th>Twin</th><th>Dataset</th><th>Structures</th><th>Review</th><th>Plans</th><th>Report</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function loadCases() {
+  try {
+    const rows = await (await fetch("/cases/summary")).json();
+    $("cases").tBodies[0].innerHTML = rows.map((r) => `<tr>
+      <td><strong>${esc(r.case_id)}</strong></td><td>v${r.twin_version}</td><td>${esc(r.dataset)}</td>
+      <td>${r.structures} (${r.tumours} tumour${r.tumours === 1 ? "" : "s"})</td>
+      <td>${esc(r.review_status.join(", "))}</td><td>${r.plans}</td>
+      <td><a href="/cases/${encodeURIComponent(r.case_id)}/twins/${r.twin_version}/report.pdf" target="_blank" rel="noopener">PDF</a></td></tr>`).join("")
+      || `<tr><td colspan="7">No cases yet.</td></tr>`;
+  } catch (e) { $("cases").tBodies[0].innerHTML = `<tr><td colspan="7" class="bad">Could not load cases.</td></tr>`; }
+}
+
+async function loadJobs() {
+  try {
+    const rows = await (await fetch("/imports")).json();
+    $("jobs").tBodies[0].innerHTML = rows.map((j) => `<tr><td>${esc(j.case_id)}</td>
+      <td class="${j.status === "done" ? "ok" : j.status === "failed" ? "bad" : ""}">${esc(j.status === "running" ? j.stage : j.status)}</td>
+      <td>${esc((j.created_at || "").replace("T", " ").replace("Z", ""))}</td>
+      <td>${j.result ? `v${j.result.twin_version}, ${j.result.structures} structures` : esc(j.error || "")}</td></tr>`).join("")
+      || `<tr><td colspan="4">None yet.</td></tr>`;
+  } catch (e) { /* page still usable */ }
+}
+
+function poll(jobId) {
+  const timer = setInterval(async () => {
+    const r = await fetch(`/imports/${jobId}`);
+    if (!r.ok) return;
+    const j = await r.json();
+    $("status").textContent = j.status === "running" ? `Building: ${j.stage}...` : j.status === "queued" ? "Queued..." : "";
+    $("log").hidden = false;
+    $("log").textContent = j.log.join("\n");
+    $("log").scrollTop = $("log").scrollHeight;
+    if (j.status === "done" || j.status === "failed") {
+      clearInterval(timer);
+      $("submit").disabled = false;
+      if (j.status === "done") {
+        $("status").innerHTML = `<span class="ok">Twin ready: <strong>${esc(j.result.case_id)}</strong> v${j.result.twin_version}, ${j.result.structures} structures.</span>` +
+          (j.warnings.length ? `<br><span class="bad">Warnings:</span> ${esc(j.warnings.join("; "))}` : "");
+      } else {
+        $("status").innerHTML = `<span class="bad">Import failed: ${esc(j.error)}</span>`;
+      }
+      loadCases(); loadJobs();
+    }
+  }, 1500);
+}
+
+$("form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const data = new FormData($("form"));
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/imports");
+  if (data.get("reviewer")) xhr.setRequestHeader("X-CBYC-User", data.get("reviewer"));
+  $("submit").disabled = true;
+  $("progress").hidden = false; $("progress").value = 0;
+  $("log").hidden = true; $("status").textContent = "Uploading...";
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) $("progress").value = (100 * e.loaded) / e.total; };
+  xhr.onload = () => {
+    $("progress").hidden = true;
+    if (xhr.status === 202) {
+      const job = JSON.parse(xhr.responseText);
+      $("status").textContent = "Uploaded. Building twin...";
+      loadJobs(); poll(job.job_id);
+    } else {
+      let msg = xhr.responseText;
+      try { const d = JSON.parse(xhr.responseText).detail; msg = typeof d === "string" ? d : JSON.stringify(d); } catch (e) {}
+      $("status").innerHTML = `<span class="bad">Upload rejected: ${esc(msg)}</span>`;
+      $("submit").disabled = false;
+    }
+  };
+  xhr.onerror = () => { $("status").innerHTML = `<span class="bad">Upload failed: backend not reachable.</span>`; $("submit").disabled = false; };
+  xhr.send(data);
+});
+
+loadCases(); loadJobs();
+</script>
+</body>
+</html>

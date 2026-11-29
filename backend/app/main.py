@@ -18,14 +18,14 @@ from pathlib import Path
 import hashlib
 
 import jsonschema
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
 from cbyc_pipeline import resection
 from cbyc_pipeline.package import CONTRACTS
 
-from . import audit, report
+from . import audit, imports, report
 
 CASES_DIR = Path(os.environ.get("CBYC_CASES_DIR", Path(__file__).resolve().parents[2] / "sample_cases"))
 _PLAN_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -291,3 +291,92 @@ def report_pdf(case_id: str, version: int, x_cbyc_user: str | None = Header(defa
     data = report.to_pdf(_report(case_id, version))
     name = _store_report(case_id, version, "pdf", data, x_cbyc_user or "unknown")
     return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}"'})
+
+
+# ---------------------------------------------------------------- scan import and case list
+
+MAX_UPLOAD_BYTES = 2 * 1024**3
+STATIC = Path(__file__).resolve().parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/cases/summary")
+def cases_summary() -> list[dict]:
+    """One row per case: its latest twin version, for case pickers."""
+    latest: dict[str, dict] = {}
+    for m in CASES_DIR.glob("twin_*_v*/manifest.json"):
+        doc = json.loads(m.read_text(encoding="utf-8"))
+        cur = latest.get(doc["case_id"])
+        if cur is None or doc["twin_version"] > cur["twin_version"]:
+            plans_dir = m.parent / "plans"
+            latest[doc["case_id"]] = {
+                "case_id": doc["case_id"], "twin_version": doc["twin_version"], "created_at": doc["created_at"],
+                "dataset": doc["source"].get("dataset"), "structures": len(doc["structures"]),
+                "tumours": sum(1 for s in doc["structures"] if s["type"] == "tumor"),
+                "review_status": sorted({s["review_status"] for s in doc["structures"]}),
+                "has_masks": all("mask" in s for s in doc["structures"]),
+                "plans": len([p for p in plans_dir.glob("*") if p.is_dir()]) if plans_dir.is_dir() else 0,
+                "warnings": len(doc["source"].get("validation_warnings", [])),
+            }
+    return sorted(latest.values(), key=lambda d: d["case_id"])
+
+
+async def _save_upload(f: UploadFile, dest: Path) -> Path:
+    name = Path(f.filename or "upload").name
+    out = dest / name
+    size = 0
+    with open(out, "wb") as w:
+        while chunk := await f.read(1 << 20):
+            size += len(chunk)
+            if size > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, f"{name} is larger than {MAX_UPLOAD_BYTES // 1024**3} GB")
+            w.write(chunk)
+    if size == 0:
+        raise HTTPException(422, f"{name} is empty")
+    return out
+
+
+@app.post("/imports", status_code=202)
+async def start_import(
+    ct: UploadFile = File(..., description="CT: .zip of a DICOM series, or .nii/.nii.gz/.nrrd/.mha"),
+    masks: UploadFile = File(..., description="Masks: .zip (project naming or 3D-IRCADb MASKS_DICOM layout)"),
+    case_id: str = Form(...),
+    dataset: str | None = Form(default=None),
+    review_status: str = Form(default="in_review"),
+    reviewer: str | None = Form(default=None),
+    x_cbyc_user: str | None = Header(default=None),
+) -> dict:
+    """Upload a scan and its masks; builds a new twin version in the background."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,48}", case_id):
+        raise HTTPException(422, "case_id: 1-48 letters, digits, '_' or '-' (no patient names)")
+    if review_status not in ("ai_unreviewed", "in_review", "reviewed"):
+        raise HTTPException(422, "review_status must be ai_unreviewed, in_review or reviewed")
+    work = imports.new_work_dir(CASES_DIR)
+    try:
+        ct_path = await _save_upload(ct, work)
+        masks_path = await _save_upload(masks, work)
+    except HTTPException:
+        import shutil
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return imports.submit(CASES_DIR, case_id, ct_path, masks_path, work, x_cbyc_user or reviewer or "unknown",
+                          dataset, review_status, reviewer)
+
+
+@app.get("/imports")
+def list_imports() -> list[dict]:
+    return imports.recent(CASES_DIR)
+
+
+@app.get("/imports/{job_id}")
+def import_status(job_id: str) -> dict:
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id):
+        raise HTTPException(404, "job not found")
+    job = imports.get(CASES_DIR, job_id)
+    if job is None:
+        raise HTTPException(404, "job not found")
+    return job

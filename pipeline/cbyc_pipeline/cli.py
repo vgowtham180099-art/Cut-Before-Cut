@@ -32,7 +32,7 @@ def _log(msg: str) -> None:
     print(f"[cbyc] {msg}", flush=True)
 
 
-def discover_labels(labels_dir: Path) -> dict[str, Path]:
+def discover_labels(labels_dir: Path, _log=_log) -> dict[str, Path]:
     found: dict[str, Path] = {}
     for p in sorted(labels_dir.iterdir()):
         name = p.name
@@ -48,12 +48,13 @@ def discover_labels(labels_dir: Path) -> dict[str, Path]:
         elif p.name != "review.json":
             _log(f"skipping unsupported label '{p.name}'")
     if not found:
-        raise SystemExit(f"No supported labels in {labels_dir}")
+        raise ValueError(f"No supported structure masks found in {labels_dir.name}")
     return found
 
 
 def build(ct_path: Path, labels_dir: Path, case_id: str, out_root: Path, dataset: str | None,
-          segmentation_model: str) -> Path:
+          segmentation_model: str, log=None) -> Path:
+    _log = log or globals()["_log"]  # progress callback (the backend import job passes its own)
     t0 = time.perf_counter()
     ct, info = load_volume(ct_path)
     report = validate_ct(ct, info)
@@ -67,7 +68,7 @@ def build(ct_path: Path, labels_dir: Path, case_id: str, out_root: Path, dataset
 
     masks, meshes, types, structures = {}, {}, {}, []
     warnings = list(report.warnings)
-    for sid, path in discover_labels(labels_dir).items():
+    for sid, path in discover_labels(labels_dir, _log).items():
         spec = spec_for(sid)
         mask = load_mask(path, ct)
         warnings += validate_mask(sid, mask)
