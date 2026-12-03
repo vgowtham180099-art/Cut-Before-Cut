@@ -12,17 +12,28 @@ Research prototype, not for clinical use.
 | Backend env | `backend\.venv` | FastAPI, uvicorn, jsonschema, reportlab, the pipeline package (editable), httpx, pytest |
 | Liver data | `data\ircadb\` (git-ignored) | 3D-IRCADb-01 patients 1, 2, 4. CC BY-NC-ND 4.0: research only, do not redistribute derived models |
 
-## 1. Build twin packages (done for phantom_01, ircadb_01, ircadb_02, ircadb_04; v2 includes the masks needed for resection)
+## 1. Start the backend
+```powershell
+D:\Cut_Before_You_Cut_XR\tools\start_backend.ps1
+```
+
+## 2. Import a scan (desktop browser)
+Open http://127.0.0.1:8000/ and fill in the form:
+- **Case ID**: letters, digits, `_` or `-`; never a patient name.
+- **CT scan**: a `.zip` of one DICOM series (any folder depth), or a `.nii` / `.nii.gz` / `.nrrd` / `.mha` file.
+- **Structure masks**: a `.zip` holding either project names (`liver.nii.gz`, `tumor_01.nii.gz`, `portal_vein/`...)
+  or a 3D-IRCADb `MASKS_DICOM` folder (`liver`, `livertumor01`, `portalvein`...). A liver mask is required.
+- **Review status** and **reviewer**: recorded on every structure and in the audit log.
+
+The twin builds in the background (about 30 s to 2 min) while the page shows progress and warnings. Uploading the
+same case ID again creates the next twin version. Raw uploads are deleted after the build; only their SHA-256 is
+kept. Use de-identified or public data only: there is no login yet.
+
+Command-line alternative (what the page runs underneath):
 ```powershell
 cd D:\Cut_Before_You_Cut_XR\pipeline
 .venv\Scripts\python -m cbyc_pipeline.cli ircadb --patient ..\data\ircadb\3Dircadb1.1 --case-id ircadb_01
 ```
-
-## 2. Start the backend
-```powershell
-D:\Cut_Before_You_Cut_XR\tools\start_backend.ps1
-```
-Check http://127.0.0.1:8000/cases lists the twins.
 
 ## 3. Run in Unity with the XR simulator
 1. Open scene `Assets/_Project/Scenes/CaseViewer_XR.unity` and press **Play**.
@@ -31,6 +42,8 @@ Check http://127.0.0.1:8000/cases lists the twins.
    - `Tab`: switch between left controller, right controller and head
    - `G` (grip): grab the twin; hold grip on both controllers to scale it with two hands
    - left click (trigger) on the panel: tick structures on and off
+   - **Cases** panel (lower left): every case on the backend at its latest twin version. Press one to open it;
+     press Refresh after importing a new scan.
 3. **Risk Radar** (right-hand panel): cyan lines join the backend's closest points between each tumour and the
    vessels or liver capsule, for pairs within 10 mm; orange dots mark contact. Values come from the backend only.
 4. **Ruler (preview)**: tick "Ruler" on the Risk Radar panel, aim the right controller at a surface and pull the
@@ -44,7 +57,7 @@ Check http://127.0.0.1:8000/cases lists the twins.
    comparison of their latest revisions. "Show" puts a plan back on the model with its stored backend result.
    "Export report" saves a PDF and a JSON report (also kept under `sample_caseseports` and recorded in the audit log).
    API equivalents: `/cases/<case>/twins/<v>/compare`, `/report.pdf`, `/report.json`, `/cases/<case>/audit`, `/cases/<case>/twins`.
-7. To show another case, select `TwinRoot` and change **Case Id** on the Twin Loader (e.g. `ircadb_04`, `phantom_01`).
+7. To show another case, press it on the **Cases** panel (or set **Case Id** on the Twin Loader of `TwinRoot`).
    Set **Source** to `Local Folder` to load straight from `sample_cases` without the backend.
 
 ## Tests
