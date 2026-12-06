@@ -33,12 +33,12 @@ namespace CutBeforeYouCut.UI
         void Awake()
         {
             _content = PanelBuilder.Canvas(transform, SizeMetres);
-            PanelBuilder.Text(_content, "Plans and comparison", 16, new Color(0.75f, 0.9f, 0.5f), FontStyles.Bold);
-            _versions = PanelBuilder.Text(_content, "", 11, new Color(0.7f, 0.8f, 0.9f));
+            PanelBuilder.Text(_content, "Plans and comparison", 16, UITheme.Primary, FontStyles.Bold);
+            _versions = PanelBuilder.Text(_content, "", 11, UITheme.Muted);
             PanelBuilder.Button(_content, "refresh", "Refresh", () => _ = Refresh());
             PanelBuilder.Button(_content, "report", "Export report (PDF + JSON)", () => _ = ExportReport());
-            _status = PanelBuilder.Text(_content, "", 11, new Color(1f, 0.75f, 0.4f));
-            _compare = PanelBuilder.Text(_content, "", 11, new Color(0.9f, 0.94f, 0.97f));
+            _status = PanelBuilder.Text(_content, "", 11, UITheme.Warning);
+            _compare = PanelBuilder.Text(_content, "", 11, UITheme.Text);
             _planList = _content; // plan buttons are appended after the fixed rows
             _fixedRows = _content.childCount;
 
@@ -136,10 +136,10 @@ namespace CutBeforeYouCut.UI
             string Cell(CompareCell c) => c == null ? "-" : c.Status switch
             {
                 "removed" => c.MarginToCutMm.HasValue ? $"removed {c.MarginToCutMm:0.0}mm" : "removed",
-                "split by cut" => $"<color=#F96>split {Math.Floor(c.FractionResected * 100):0}%</color>",
+                "split by cut" => $"<color=#B54708>split {Math.Floor(c.FractionResected * 100):0}%</color>",
                 _ => "kept"
             };
-            var sb = new StringBuilder("<b>Comparison</b> <size=10><color=#AAB>(latest revisions, backend values)</color></size>\n");
+            var sb = new StringBuilder("<b>Comparison</b> <size=10><color=#5B6B7F>(latest revisions, backend values)</color></size>\n");
             foreach (var r in comp.Rows)
             {
                 sb.AppendLine($"<b>{r.Name}</b> r{r.Revision}: remnant <b>{r.RemnantFraction:P1}</b> ({r.RemnantVolumeMl:0} mL), resected {r.ResectedVolumeMl:0} mL, {r.Planes} plane{(r.Planes == 1 ? "" : "s")}");

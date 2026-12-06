@@ -29,6 +29,16 @@ namespace CutBeforeYouCut.Twin
         public int TwinVersion = 1;
         public bool LoadOnStart = true;
 
+        public enum LodMode { Auto, Full, Headset }
+
+        [Header("Detail")]
+        [Tooltip("Auto: reduced-detail meshes on Android (Quest), full detail on desktop and PC VR.")]
+        public LodMode Lod = LodMode.Auto;
+        [Tooltip("CBYC/Anatomy (assigned in the scene so it is included in builds).")]
+        public Shader AnatomyShader;
+        [Tooltip("Structures of this type start hidden (Couinaud segments would otherwise cover the liver and tumours).")]
+        public StructureType[] StartHidden = { StructureType.Segment };
+
         [Header("Display")]
         [Tooltip("Visual enlargement only. Never used for any number shown to users.")]
         public float DisplayScale = 1f;
@@ -42,7 +52,25 @@ namespace CutBeforeYouCut.Twin
         public readonly List<string> LoadErrors = new();
         public bool IsLoading { get; private set; }
 
+        /// <summary>True when the reduced-detail meshes are used for this load.</summary>
+        public bool UsingHeadsetLod => Lod == LodMode.Headset || (Lod == LodMode.Auto && Application.platform == RuntimePlatform.Android);
+
         public event Action<TwinLoader> Loaded;
+
+        /// <summary>Id of the structure highlighted by the user (or by the web portal through the shared workspace).</summary>
+        public string SelectedId { get; private set; }
+        public event Action<string> SelectionChanged;
+
+        /// <summary>Highlights one structure (null or empty clears). Raises SelectionChanged when it changes.</summary>
+        public void Select(string id)
+        {
+            if (string.IsNullOrEmpty(id)) id = null;
+            if (id != null && !Structures.Exists(n => n != null && n.Id == id)) id = null;
+            if (id == SelectedId) return;
+            SelectedId = id;
+            foreach (var n in Structures) if (n != null) n.Selected = n.Id == id;
+            SelectionChanged?.Invoke(id);
+        }
 
         async void Start()
         {
@@ -83,6 +111,7 @@ namespace CutBeforeYouCut.Twin
             _pkg = new PackageRef(this);
             LoadErrors.Clear();
             Structures.Clear();
+            SelectedId = null;
             if (PatientSpace != null) Destroy(PatientSpace.gameObject);
             PatientSpace = new GameObject("PatientSpace").transform;
             PatientSpace.SetParent(transform, false);
@@ -131,9 +160,12 @@ namespace CutBeforeYouCut.Twin
 
         async Task LoadStructure(StructureInfo s)
         {
-            var uri = PackageUri(s.Mesh);
+            bool lod = UsingHeadsetLod && !string.IsNullOrEmpty(s.MeshLod1);
+            var rel = lod ? s.MeshLod1 : s.Mesh;
+            var expected = lod ? s.Sha256Lod1 : s.Sha256;
+            var uri = PackageUri(rel);
             var bytes = await Download(uri);
-            if (!string.IsNullOrEmpty(s.Sha256) && !string.Equals(Sha256Hex(bytes), s.Sha256, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrEmpty(expected) && !string.Equals(Sha256Hex(bytes), expected, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("checksum mismatch; file differs from the reviewed twin, not displayed");
 
             var go = new GameObject(s.Id);
@@ -161,6 +193,9 @@ namespace CutBeforeYouCut.Twin
             node.Type = s.Type;
             node.ReviewStatus = s.ReviewStatus;
             if (s.ColorRgba is { Length: 4 }) node.BaseColor = new Color(s.ColorRgba[0], s.ColorRgba[1], s.ColorRgba[2], s.ColorRgba[3]);
+            var shader = AnatomyShader != null ? AnatomyShader : Shader.Find("CBYC/Anatomy");
+            node.InitMaterial(shader, s.Type == StructureType.Organ ? Mathf.Min(0.35f, node.BaseColor.a) : 1f);
+            node.Visible = Array.IndexOf(StartHidden, s.Type) < 0;
             Structures.Add(node);
         }
 

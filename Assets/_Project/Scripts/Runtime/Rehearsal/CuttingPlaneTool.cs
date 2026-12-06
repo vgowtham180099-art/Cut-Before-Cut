@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CutBeforeYouCut.Data;
 using CutBeforeYouCut.Twin;
 using CutBeforeYouCut.UI;
@@ -11,26 +12,31 @@ namespace CutBeforeYouCut.Rehearsal
 {
     /// <summary>
     /// A grabbable cutting plane. Its +Y axis (the arrow) points to the side that would be removed.
-    /// Preview: anatomy on that side is clipped away in the shader (visual only). Numbers come from the backend.
-    /// The plane lives under PatientSpace, so it follows the twin and converts cleanly to LPS mm.
+    /// Preview: anatomy on that side is clipped away in the shader and the cut is filled with a solid cap (stencil
+    /// technique, so the cut face shows liver tissue with tumour and vessel cross-sections). Visual only: volumes and
+    /// margins come from the backend. The plane lives under PatientSpace, so it follows the twin and converts to LPS mm.
     /// </summary>
     public class CuttingPlaneTool : MonoBehaviour
     {
         public TwinLoader Loader;
-        [Tooltip("CBYC/ClippedAnatomy (assigned in the scene so it is included in builds).")]
-        public Shader ClipShader;
+        [Tooltip("CBYC/CutStencil and CBYC/CutCap (assigned in the scene so they are included in builds).")]
+        public Shader StencilShader, CapShader;
         public float PlaneSizeMetres = 0.22f;
+        [Tooltip("Draw solid caps. Needs closed meshes; turn off on weak hardware to save fill rate.")]
+        public bool SolidCaps = true;
         public bool Active { get; private set; }
 
-        public static readonly Color PlaneColor = new(0.3f, 0.9f, 1f, 0.22f);
-        public static readonly Color ResectedSideColor = new(1f, 0.55f, 0.15f, 1f);
+        public static readonly Color PlaneColor = new(0.04f, 0.36f, 0.67f, 0.18f);
+        public static readonly Color ResectedSideColor = new(0.85f, 0.42f, 0.05f, 1f);
 
         static readonly int ClipPlaneId = Shader.PropertyToID("_CBYC_ClipPlane");
         static readonly int ClipEnabledId = Shader.PropertyToID("_CBYC_ClipEnabled");
 
         Transform _gizmo;
-        readonly Dictionary<Renderer, Material[]> _original = new();
         Pose _lastPose;
+        readonly List<GameObject> _capObjects = new();
+        readonly List<(StructureNode node, GameObject root)> _caps = new();
+        Mesh _capQuad;
 
         /// <summary>Raised when the plane moves (results computed before that are stale).</summary>
         public event Action Moved;
@@ -46,9 +52,9 @@ namespace CutBeforeYouCut.Rehearsal
             Shader.SetGlobalFloat(ClipEnabledId, 0f);
         }
 
-        void OnTwinLoaded(TwinLoader _)
+        void OnTwinLoaded(TwinLoader _loader)
         {
-            _original.Clear();
+            ClearCaps();
             // a gizmo built while the twin was still loading has the wrong centre; rebuild it
             if (_gizmo != null) Overlay.SafeDestroy(_gizmo.gameObject);
             _gizmo = null;
@@ -65,12 +71,14 @@ namespace CutBeforeYouCut.Rehearsal
             {
                 if (_gizmo == null) { BuildGizmo(); ResetPlane(); }
                 _gizmo.gameObject.SetActive(true);
-                SwapMaterials(true);
+                if (SolidCaps) BuildCaps();
+                foreach (var n in Loader.Structures) n.SetCulling(SolidCaps);
             }
             else
             {
                 if (_gizmo != null) _gizmo.gameObject.SetActive(false);
-                SwapMaterials(false);
+                ClearCaps();
+                foreach (var n in Loader.Structures) n.SetCulling(true);
                 Shader.SetGlobalFloat(ClipEnabledId, 0f);
             }
         }
@@ -94,7 +102,7 @@ namespace CutBeforeYouCut.Rehearsal
             return new PlanePayload { PointLpsMm = new[] { p.x, p.y, p.z }, NormalLps = new[] { n.x, n.y, n.z } };
         }
 
-        /// <summary>Places the plane from LPS values (e.g. a saved plan).</summary>
+        /// <summary>Places the plane from LPS values (e.g. a saved plan or the shared workspace).</summary>
         public void SetPlaneLps(PlanePayload plane)
         {
             if (_gizmo == null) return;
@@ -115,10 +123,85 @@ namespace CutBeforeYouCut.Rehearsal
             Shader.SetGlobalVector(ClipPlaneId, new Vector4(n.x, n.y, n.z, -Vector3.Dot(n, p)));
             Shader.SetGlobalFloat(ClipEnabledId, 1f);
 
+            // every cap shares the plane's exact world transform, so their depths are identical (coplanar) and
+            // smaller structures can paint over the liver's cap
+            if (_caps.Count > 0)
+            {
+                var rot = Quaternion.LookRotation(n, Mathf.Abs(Vector3.Dot(n, Vector3.up)) > 0.95f ? Vector3.forward : Vector3.up);
+                foreach (var (node, root) in _caps)
+                {
+                    bool show = node != null && node.Visible && node.Opacity > 0.001f;
+                    if (root.activeSelf != show) root.SetActive(show);
+                    root.transform.SetPositionAndRotation(p, rot);
+                }
+            }
+
             var pose = new Pose(_gizmo.localPosition, _gizmo.localRotation);
             if (pose != _lastPose) { _lastPose = pose; Moved?.Invoke(); }
         }
 
+        // ------------------------------------------------------------------ solid caps
+        void BuildCaps()
+        {
+            ClearCaps();
+            var sh = StencilShader != null ? StencilShader : Shader.Find("CBYC/CutStencil");
+            var cs = CapShader != null ? CapShader : Shader.Find("CBYC/CutCap");
+            if (sh == null || cs == null) { Debug.LogWarning("[CuttingPlaneTool] cap shaders missing; solid caps disabled."); return; }
+            _capQuad ??= MakeQuad(0.8f);
+            // organs first, then segments, vessels, tumours: later caps are drawn over earlier ones
+            int rank(StructureNode n) => n.Type switch { StructureType.Organ => 0, StructureType.Segment => 1, StructureType.Vessel => 2, StructureType.Tumor => 3, _ => 4 };
+            int i = 0;
+            foreach (var node in Loader.Structures.Where(n => n != null).OrderBy(rank))
+            {
+                int queueBase = 2100 + 2 * i++;
+                var stencilMat = new Material(sh) { renderQueue = queueBase };
+                foreach (var mf in node.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var go = new GameObject("CutStencil");
+                    go.transform.SetParent(mf.transform, false);
+                    go.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                    var r = go.AddComponent<MeshRenderer>();
+                    r.sharedMaterial = stencilMat;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                    _capObjects.Add(go);
+                }
+                var capMat = new Material(cs) { renderQueue = queueBase + 1 };
+                var tint = node.Type == StructureType.Organ || node.Type == StructureType.Segment
+                    ? Color.Lerp(node.BaseColor, Color.white, 0.38f) : Color.Lerp(node.BaseColor, Color.white, 0.1f);
+                capMat.SetColor("_BaseColor", tint);
+                var capRoot = new GameObject("CutCap_" + node.Id);
+                capRoot.transform.SetParent(transform, false);
+                capRoot.AddComponent<MeshFilter>().sharedMesh = _capQuad;
+                var cr = capRoot.AddComponent<MeshRenderer>();
+                cr.sharedMaterial = capMat;
+                cr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                cr.receiveShadows = false;
+                _caps.Add((node, capRoot));
+                _capObjects.Add(capRoot);
+            }
+        }
+
+        void ClearCaps()
+        {
+            foreach (var go in _capObjects) if (go != null) Overlay.SafeDestroy(go);
+            _capObjects.Clear();
+            _caps.Clear();
+        }
+
+        /// <summary>A quad facing +Z (so LookRotation(normal) makes it lie on the plane), 0.8 m wide.</summary>
+        static Mesh MakeQuad(float size)
+        {
+            var h = size * 0.5f;
+            var m = new Mesh { name = "CutCapQuad" };
+            m.vertices = new[] { new Vector3(-h, -h, 0), new Vector3(h, -h, 0), new Vector3(h, h, 0), new Vector3(-h, h, 0) };
+            m.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            m.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
+            m.bounds = new Bounds(Vector3.zero, new Vector3(size, size, 0.01f));
+            return m;
+        }
+
+        // ------------------------------------------------------------------ gizmo
         void BuildGizmo()
         {
             var ps = Loader.PatientSpace;
@@ -153,37 +236,6 @@ namespace CutBeforeYouCut.Rehearsal
             grab.retainTransformParent = true;
             var gt = _gizmo.gameObject.AddComponent<XRGeneralGrabTransformer>();
             gt.allowTwoHandedScaling = false;
-        }
-
-        void SwapMaterials(bool clipped)
-        {
-            if (Loader == null) return;
-            foreach (var node in Loader.Structures)
-            {
-                if (node == null) continue;
-                foreach (var r in node.GetComponentsInChildren<Renderer>(true))
-                {
-                    if (clipped)
-                    {
-                        if (!_original.ContainsKey(r)) _original[r] = r.sharedMaterials;
-                        var m = new Material(ClipShader != null ? ClipShader : Shader.Find("CBYC/ClippedAnatomy"));
-                        m.SetColor("_BaseColor", node.BaseColor);
-                        bool transparent = node.BaseColor.a < 0.999f;
-                        m.SetFloat("_SrcBlend", transparent ? 5f : 1f);   // SrcAlpha : One
-                        m.SetFloat("_DstBlend", transparent ? 10f : 0f);  // OneMinusSrcAlpha : Zero
-                        m.SetFloat("_ZWrite", transparent ? 0f : 1f);
-                        m.renderQueue = transparent ? 3000 : 2000;
-                        var mats = new Material[r.sharedMaterials.Length];
-                        for (int i = 0; i < mats.Length; i++) mats[i] = m;
-                        r.sharedMaterials = mats;
-                    }
-                    else if (_original.TryGetValue(r, out var orig))
-                    {
-                        r.sharedMaterials = orig;
-                    }
-                }
-            }
-            if (!clipped) _original.Clear();
         }
     }
 }

@@ -46,6 +46,15 @@ namespace CutBeforeYouCut.Data
     }
 
     [Serializable]
+    public class SegmentResult
+    {
+        [JsonProperty("structure")] public string Structure;
+        [JsonProperty("volume_ml")] public double VolumeMl;
+        [JsonProperty("resected_ml")] public double ResectedMl;
+        [JsonProperty("fraction_resected")] public double FractionResected;
+    }
+
+    [Serializable]
     public class ResectionResult
     {
         [JsonProperty("resected_volume_ml")] public double ResectedVolumeMl;
@@ -55,6 +64,7 @@ namespace CutBeforeYouCut.Data
         [JsonProperty("target_structure")] public string TargetStructure;
         [JsonProperty("tumours")] public List<TumourResult> Tumours = new();
         [JsonProperty("transected_vessels")] public List<VesselResult> TransectedVessels = new();
+        [JsonProperty("segments")] public List<SegmentResult> Segments = new();
         [JsonProperty("method")] public string Method;
         [JsonProperty("method_version")] public string MethodVersion;
         [JsonProperty("computed_at")] public string ComputedAt;

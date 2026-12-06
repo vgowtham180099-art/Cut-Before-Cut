@@ -63,7 +63,7 @@ namespace CutBeforeYouCut.Data
         [JsonProperty("mesh_method")] public string MeshMethod;
     }
 
-    public enum StructureType { Organ, Tumor, Vessel, Other }
+    public enum StructureType { Organ, Tumor, Vessel, Segment, Other }
 
     public enum ReviewStatus { AiUnreviewed, InReview, Reviewed, Rejected }
 
@@ -75,6 +75,10 @@ namespace CutBeforeYouCut.Data
         [JsonProperty("label")] public string Label;
         [JsonProperty("mesh")] public string Mesh;
         [JsonProperty("sha256")] public string Sha256;
+        [JsonProperty("mesh_lod1")] public string MeshLod1;
+        [JsonProperty("sha256_lod1")] public string Sha256Lod1;
+        [JsonProperty("triangle_count_lod1")] public int TriangleCountLod1;
+        [JsonProperty("mask")] public string Mask;
         [JsonProperty("color_rgba")] public float[] ColorRgba;
         [JsonProperty("review_status")] public string ReviewStatusRaw;
         [JsonProperty("reviewer")] public string Reviewer;
@@ -86,6 +90,7 @@ namespace CutBeforeYouCut.Data
             "organ" => StructureType.Organ,
             "tumor" => StructureType.Tumor,
             "vessel" => StructureType.Vessel,
+            "segment" => StructureType.Segment,
             _ => StructureType.Other
         };
 

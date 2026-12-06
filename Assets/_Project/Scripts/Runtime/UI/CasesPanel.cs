@@ -42,10 +42,10 @@ namespace CutBeforeYouCut.UI
         void Awake()
         {
             _content = PanelBuilder.Canvas(transform, SizeMetres);
-            PanelBuilder.Text(_content, "Cases", 16, new Color(0.6f, 0.85f, 1f), FontStyles.Bold);
-            PanelBuilder.Text(_content, "<size=10><color=#AAB>Import new scans on the desktop page (backend address /), then Refresh.</color></size>", 11, Color.white);
+            PanelBuilder.Text(_content, "Cases", 16, UITheme.Primary, FontStyles.Bold);
+            PanelBuilder.Text(_content, "<size=10><color=#5B6B7F>Import new scans on the desktop page (backend address /), then Refresh.</color></size>", 11, UITheme.Text);
             PanelBuilder.Button(_content, "refresh_cases", "Refresh", () => _ = Refresh());
-            _status = PanelBuilder.Text(_content, "", 11, new Color(1f, 0.75f, 0.4f));
+            _status = PanelBuilder.Text(_content, "", 11, UITheme.Warning);
             _fixedRows = _content.childCount;
             if (Loader != null) Loader.Loaded += OnLoaded;
         }
@@ -95,8 +95,8 @@ namespace CutBeforeYouCut.UI
             sb.Append(shown ? "> " : "").Append(c.CaseId).Append($"  v{c.TwinVersion}");
             sb.Append($"  <size=10>{c.Structures} structures, {c.Tumours} tumour{(c.Tumours == 1 ? "" : "s")}");
             if (c.ReviewStatus.Count > 0 && !(c.ReviewStatus.Count == 1 && c.ReviewStatus[0] == "reviewed"))
-                sb.Append($", <color=#F96>{string.Join("/", c.ReviewStatus).Replace("ai_unreviewed", "AI unreviewed").Replace("in_review", "review pending")}</color>");
-            if (!c.HasMasks) sb.Append(", <color=#F96>view only</color>");
+                sb.Append($", <color=#B54708>{string.Join("/", c.ReviewStatus).Replace("ai_unreviewed", "AI unreviewed").Replace("in_review", "review pending")}</color>");
+            if (!c.HasMasks) sb.Append(", <color=#B54708>view only</color>");
             if (c.Plans > 0) sb.Append($", {c.Plans} plan{(c.Plans == 1 ? "" : "s")}");
             return sb.Append("</size>").ToString();
         }
