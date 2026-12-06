@@ -37,7 +37,7 @@ cd D:\Cut_Before_You_Cut_XR\pipeline
 
 ## 3. Run in Unity with the XR simulator
 1. Open scene `Assets/_Project/Scenes/CaseViewer_XR.unity` and press **Play**.
-2. The XR Interaction Simulator appears automatically (editor only). Its on-screen panel lists the keys; the common ones:
+2. The **XR Interaction Simulator** is an object in the Hierarchy (no longer auto-created). Tick it on to use it without a headset; untick or disable it when a VR device is connected. Its on-screen panel lists the keys; the common ones:
    - right mouse drag: look around; WASD: move the head
    - `Tab`: switch between left controller, right controller and head
    - `G` (grip): grab the twin; hold grip on both controllers to scale it with two hands
