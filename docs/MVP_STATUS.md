@@ -23,4 +23,11 @@ the XR Interaction Simulator. Nothing has run on a Quest 3 yet.
 2. AI-assisted segmentation, with an "AI, unreviewed" state and an in-app review step.
 3. Authentication and roles, so the audit log records verified users.
 4. Device testing on Quest 3: build, frame rate, mesh budgets (some vessel meshes exceed 150k triangles), HTTPS or cleartext policy for the backend.
-5. Solid caps on the cut face in the preview (the numbers are unaffected).
+5. ~~Solid caps on the cut face~~ done (stencil caps in Unity, per-structure caps in the portal).
+
+## Added after the LiverPlanner review (2026-12-06)
+- Web portal (light theme) with 3D viewer, QC report, case review, plan comparison, audit, reports and scan import.
+- Shared workspace bridge: portal and Unity follow the same case, cut plane, layers, opacity and selection.
+- Smoother meshes (Gaussian pre-smoothing, Taubin, normals, LOD1 for headset); Unity shader with smooth lighting.
+- Couinaud segments (TotalSegmentator `liver_segments`) with per-segment resection volumes (patient 4 v4).
+- Unity panels use the same light theme as the portal.

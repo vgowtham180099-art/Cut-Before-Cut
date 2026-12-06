@@ -60,6 +60,25 @@ cd D:\Cut_Before_You_Cut_XR\pipeline
 7. To show another case, press it on the **Cases** panel (or set **Case Id** on the Twin Loader of `TwinRoot`).
    Set **Source** to `Local Folder` to load straight from `sample_cases` without the backend.
 
+## 4. Web portal and XR bridge (shared workspace)
+Open `http://127.0.0.1:8000/` for the light-theme portal: Cases, Import, and a Workspace with a 3D viewer
+(solid cut caps, layer opacity, Couinaud segments), cutting plane, plans, QC (provisional review points, not a
+clinical risk score), case review and reports. The portal and the Unity app share one document per case
+(`/cases/<case>/workspace`, plane in LPS mm) and the open case (`/active-case`):
+- "Open in XR" in the portal sets the active case. A running Unity scene follows it (Twin Loader reloads).
+- Moving the cutting plane, toggling a layer, changing its opacity or selecting a structure in one app appears in
+  the other within about 2 seconds. The portal shows who changed it last (`Unity XR` or `Portal`).
+- In Unity, each structure row has visibility, an opacity slider and an (i) button that selects it and shows
+  its backend volume. Couinaud segments start hidden.
+- Computed volumes, saved plans and the audit log stay on their own backend endpoints; the workspace is only
+  convenience state.
+Unity anatomy uses smooth shading with 4x MSAA, solid cut caps (stencil technique, closed meshes) and reduced
+LOD1 meshes automatically on Android/Quest.
+
+Real Couinaud segments: `seg\.venv\Scripts\TotalSegmentator.exe -i <dicom> -o <out> -ta liver_segments --device gpu`,
+then copy `liver_segment_1..8.nii.gz` next to the other labels and run `cbyc_pipeline.cli build` (patient 4 v4).
+These are AI predictions (unreviewed).
+
 ## Tests
 ```powershell
 cd D:\Cut_Before_You_Cut_XR\pipeline; .venv\Scripts\python -m pytest -q   # 41 tests
@@ -73,8 +92,8 @@ the phantom and 3 patients agree with a separate voxel-based implementation with
 ## Known limitations
 See also `docs/MVP_STATUS.md` for the status against the MVP list.
 - No accounts yet: the audit log records the name the client sends (`X-CBYC-User`).
-- The cut preview clips the surfaces but does not draw solid caps on the cut face; the opened interior is shaded
-  darker instead. The volumes are unaffected (they come from the voxel masks).
+- Solid cut caps need closed meshes. If a structure is not watertight its cap can show artefacts; volumes are
+  unaffected (they come from the voxel masks).
 - Not yet run on a Quest 3. Android builds need the headset; on device, an http backend also needs cleartext
   traffic allowed or HTTPS (to do before device testing).
 - Some vessel and liver meshes stay above the Quest triangle budget (up to ~180k triangles) because decimating
