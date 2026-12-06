@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/_Project/Scenes/CaseViewer_XR.unity
+    guid: d8c1efa7a1458da4ca09511747e59dae
+  m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 1c505312e1c22da4fa910114fa1513b8, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 84705ec16290dac40b17ac6ad8a00c4f, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 7e75bdf3473ac544caceb604d279cc0b, type: 2}
+  m_UseUCBPForAssetBundles: 0
