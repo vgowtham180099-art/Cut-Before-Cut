@@ -121,4 +121,8 @@ def test_bad_case_ids_rejected_before_upload(env, case_id):
 def test_index_page_served(env):
     c, _, _ = env
     r = c.get("/")
-    assert r.status_code == 200 and "Import a scan" in r.text and "not for clinical use" in r.text
+    assert r.status_code == 200 and "Cut Before You Cut" in r.text and "/static/js/app.js" in r.text
+    assert r.headers["cache-control"] == "no-cache"
+    # the intake and warning text now live in the portal modules
+    imp = c.get("/static/js/views/import.js").text
+    assert "Import a scan" in imp and "Use de-identified or public data only" in imp

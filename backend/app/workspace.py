@@ -148,3 +148,43 @@ def apply(root: Path, case_id: str, patch: WorkspacePatch) -> dict:
             tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
             os.replace(tmp, p)
         return state
+
+
+# ---------------------------------------------------------------- the case both clients currently have open
+
+class ActiveCase(BaseModel):
+    case_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    twin_version: int = Field(ge=1)
+    client: str = Field(default="unknown")
+
+    @field_validator("client")
+    @classmethod
+    def _client(cls, v):
+        if not _CLIENT.match(v):
+            raise ValueError("client name: 1-40 letters, digits, space, _ . -")
+        return v
+
+
+def read_active(root: Path) -> dict:
+    p = root / "_workspace" / "_active.json"
+    if p.is_file():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    return {"revision": 0, "case_id": None, "twin_version": None, "updated_by": None, "updated_at": None}
+
+
+def set_active(root: Path, a: ActiveCase) -> dict:
+    p = root / "_workspace" / "_active.json"
+    with _lock:
+        cur = read_active(root)
+        if cur["case_id"] == a.case_id and cur["twin_version"] == a.twin_version:
+            return cur
+        new = {"revision": cur["revision"] + 1, "case_id": a.case_id, "twin_version": a.twin_version,
+               "updated_by": a.client, "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(new, indent=2), encoding="utf-8")
+        os.replace(tmp, p)
+        return new

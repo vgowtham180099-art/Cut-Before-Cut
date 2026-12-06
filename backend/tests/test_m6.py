@@ -114,3 +114,16 @@ def test_workspace_unknown_case(env):
     c, _ = env
     assert c.put("/cases/nope/workspace", json={"client": "portal"}).status_code == 404
     assert c.get("/cases/..%2Fx/workspace").status_code == 404
+
+
+def test_active_case_and_static(env):
+    c, _ = env
+    assert c.get("/active-case").json()["case_id"] is None
+    r = c.put("/active-case", json={"case_id": "ph", "twin_version": 1, "client": "portal"}).json()
+    assert r["revision"] == 1 and r["case_id"] == "ph"
+    assert c.put("/active-case", json={"case_id": "ph", "twin_version": 1, "client": "portal"}).json()["revision"] == 1
+    assert c.get("/active-case", params={"since": 1}).json() == {"revision": 1, "changed": False}
+    assert c.put("/active-case", json={"case_id": "ph", "twin_version": 7, "client": "portal"}).status_code == 404
+    assert c.get("/static/vendor/three/three.module.js").status_code == 200
+    s = {x["case_id"]: x for x in c.get("/cases/summary").json()}
+    assert s["ph"]["segments"] == 8 and s["ph"]["qc_status"] in ("PASS", "REVIEW", "FAIL", None)

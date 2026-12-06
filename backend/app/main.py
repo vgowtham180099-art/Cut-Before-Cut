@@ -20,6 +20,7 @@ import hashlib
 import jsonschema
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from cbyc_pipeline import qc as qc_engine
@@ -300,11 +301,31 @@ def report_pdf(case_id: str, version: int, x_cbyc_user: str | None = Header(defa
 
 MAX_UPLOAD_BYTES = 2 * 1024**3
 STATIC = Path(__file__).resolve().parent / "static"
+class NoCacheStatic(StaticFiles):
+    """Static files are revalidated on every load (ETag still avoids re-downloading unchanged files), so portal
+    updates show up without a hard refresh."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
+app.mount("/static", NoCacheStatic(directory=STATIC), name="static")
 
 
 @app.get("/", include_in_schema=False)
 def index():
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+def _cached_qc_status(case_id: str, version: int) -> str | None:
+    """QC overall status if it was computed before (never triggers the computation)."""
+    f = CASES_DIR / "_cache" / f"qc_{case_id}_v{version}.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8")).get("overall_status") if f.is_file() else None
+    except (OSError, ValueError):
+        return None
 
 
 @app.get("/cases/summary")
@@ -324,6 +345,8 @@ def cases_summary() -> list[dict]:
                 "has_masks": all("mask" in s for s in doc["structures"]),
                 "plans": len([p for p in plans_dir.glob("*") if p.is_dir()]) if plans_dir.is_dir() else 0,
                 "warnings": len(doc["source"].get("validation_warnings", [])),
+                "qc_status": _cached_qc_status(doc["case_id"], doc["twin_version"]),
+                "segments": sum(1 for s in doc["structures"] if s["type"] == "segment"),
             }
     return sorted(latest.values(), key=lambda d: d["case_id"])
 
@@ -451,3 +474,19 @@ def put_workspace(case_id: str, patch: workspace.WorkspacePatch) -> dict:
     if not list(CASES_DIR.glob(f"twin_{case_id}_v*/manifest.json")):
         raise HTTPException(404, "case not found")
     return {**workspace.apply(CASES_DIR, case_id, patch), "changed": True}
+
+
+@app.get("/active-case")
+def get_active_case(since: int | None = Query(default=None, ge=0)) -> dict:
+    """The case/twin version currently open in the shared workspace (set by the portal's "Open in XR" or by XR)."""
+    a = workspace.read_active(CASES_DIR)
+    if since is not None and since >= a["revision"]:
+        return {"revision": a["revision"], "changed": False}
+    return {**a, "changed": True}
+
+
+@app.put("/active-case")
+def put_active_case(body: workspace.ActiveCase) -> dict:
+    if not (CASES_DIR / f"twin_{body.case_id}_v{body.twin_version}" / "manifest.json").is_file():
+        raise HTTPException(404, "twin not found")
+    return {**workspace.set_active(CASES_DIR, body), "changed": True}
