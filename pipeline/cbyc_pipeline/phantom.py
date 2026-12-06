@@ -64,8 +64,13 @@ def make_phantom(
     size=(200, 160, 80),
     spacing=(0.8, 0.8, 2.0),
     direction=(1, 0, 0, 0, 1, 0, 0, 0, 1),
+    segments: bool = False,
 ) -> Path:
-    """Write ct.nii.gz and labels/<structure>.nii.gz under out_dir. Returns out_dir."""
+    """Write ct.nii.gz and labels/<structure>.nii.gz under out_dir. Returns out_dir.
+
+    segments=True also writes liver_segment_1..8: a SYNTHETIC octant split of the liver around its centre
+    (sign of L, P, S). It is not Couinaud anatomy; it only exercises the segment code paths with exact geometry.
+    """
     out_dir = Path(out_dir)
     (out_dir / "labels").mkdir(parents=True, exist_ok=True)
     g = geometry
@@ -111,6 +116,10 @@ def make_phantom(
     write(ct, out_dir / "ct.nii.gz", np.int16)
     for name, m in (("liver", liver), ("tumor_01", tumor), ("portal_vein", portal), ("hepatic_veins", hepatic)):
         write(m, out_dir / "labels" / f"{name}.nii.gz", np.uint8)
+    if segments:
+        octant = (1 * (L > lc[0]) + 2 * (P > lc[1]) + 4 * (S > lc[2])).astype(int)
+        for n in range(8):
+            write(liver & (octant == n), out_dir / "labels" / f"liver_segment_{n + 1}.nii.gz", np.uint8)
 
     (out_dir / "labels" / "review.json").write_text(json.dumps({
         "default": {"review_status": "reviewed", "reviewer": "synthetic ground truth (phantom)"}

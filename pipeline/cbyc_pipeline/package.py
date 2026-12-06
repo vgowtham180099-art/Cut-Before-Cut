@@ -48,7 +48,7 @@ def write_glb(mesh: trimesh.Trimesh, color_rgba, path: Path) -> int:
         alphaMode="BLEND" if color_rgba[3] < 1.0 else "OPAQUE", doubleSided=False,
     )
     m.visual = trimesh.visual.TextureVisuals(material=material)
-    path.write_bytes(m.export(file_type="glb"))
+    path.write_bytes(m.export(file_type="glb", include_normals=True))  # smooth per-vertex normals
     return int(len(m.faces))
 
 
@@ -80,6 +80,11 @@ def write_package(
     for s in structures:
         rel = f"structures/{s['id']}.glb"
         tris = write_glb(s["mesh"], s["spec"].color_rgba, tmp / rel)
+        lod_entry = {}
+        if s.get("mesh_lod1") is not None:
+            lrel = f"structures/{s['id']}.lod1.glb"
+            ltris = write_glb(s["mesh_lod1"], s["spec"].color_rgba, tmp / lrel)
+            lod_entry = {"mesh_lod1": lrel, "sha256_lod1": sha256(tmp / lrel), "triangle_count_lod1": ltris}
         mask_entry = {}
         if masks and s["id"] in masks:
             mrel = f"masks/{s['id']}.nii.gz"
@@ -87,6 +92,7 @@ def write_package(
             mask_entry = {"mask": mrel, "mask_sha256": sha256(tmp / mrel)}
         entries.append({
             **mask_entry,
+            **lod_entry,
             "id": s["id"],
             "type": s["spec"].type,
             "label": s["spec"].label,

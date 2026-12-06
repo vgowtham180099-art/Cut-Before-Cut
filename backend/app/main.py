@@ -22,10 +22,11 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFil
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
+from cbyc_pipeline import qc as qc_engine
 from cbyc_pipeline import resection
 from cbyc_pipeline.package import CONTRACTS
 
-from . import audit, imports, report
+from . import audit, imports, report, review, workspace
 
 CASES_DIR = Path(os.environ.get("CBYC_CASES_DIR", Path(__file__).resolve().parents[2] / "sample_cases"))
 _PLAN_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -265,8 +266,10 @@ def _report(case_id: str, version: int) -> dict:
     measurements = json.loads((pkg / "measurements.json").read_text(encoding="utf-8"))
     entries = audit.read(CASES_DIR, case_id)
     ok, msg = audit.verify(entries)
-    return report.build(manifest, measurements, _latest_plans(case_id, version, None), entries,
-                        msg if ok else "FAILED: " + msg)
+    plans = _latest_plans(case_id, version, None)
+    qc = _qc(case_id, version)
+    return report.build(manifest, measurements, plans, entries, msg if ok else "FAILED: " + msg,
+                        qc=qc, case_review=review.build_review(manifest, measurements, qc, plans))
 
 
 def _store_report(case_id: str, version: int, suffix: str, data: bytes, actor: str) -> str:
@@ -380,3 +383,71 @@ def import_status(job_id: str) -> dict:
     if job is None:
         raise HTTPException(404, "job not found")
     return job
+
+
+# ---------------------------------------------------------------- quality report and case review
+
+_qc_lock = threading.Lock()
+_qc_cache: dict[str, dict] = {}
+
+
+def _qc(case_id: str, version: int) -> dict:
+    """Quality report for a twin (computed once per immutable package, cached in memory and on disk)."""
+    pkg = _package_dir(case_id, version)
+    key = str(pkg)
+    cache_file = CASES_DIR / "_cache" / f"qc_{case_id}_v{version}.json"
+    with _qc_lock:
+        if key in _qc_cache:
+            return _qc_cache[key]
+        stamp = (pkg / "manifest.json").stat().st_mtime_ns
+        if cache_file.is_file():
+            try:
+                cached = json.loads(cache_file.read_text(encoding="utf-8"))
+                if cached.get("_manifest_mtime_ns") == stamp and cached.get("qc_version") == qc_engine.QC_VERSION:
+                    _qc_cache[key] = cached
+                    return cached
+            except (OSError, ValueError):
+                pass
+        result = qc_engine.assess_package(pkg)
+        result["_manifest_mtime_ns"] = stamp
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        _qc_cache[key] = result
+        return result
+
+
+@app.get("/cases/{case_id}/twins/{version}/qc")
+def get_qc(case_id: str, version: int) -> dict:
+    """Technical quality report: label consistency, components, meshes, geometry, completeness."""
+    _package_dir(case_id, version)
+    return {k: v for k, v in _qc(case_id, version).items() if not k.startswith("_")}
+
+
+@app.get("/cases/{case_id}/twins/{version}/review")
+def get_review(case_id: str, version: int) -> dict:
+    """Deterministic case review (observations, items to verify, limitations). No external service."""
+    pkg = _package_dir(case_id, version)
+    manifest = json.loads((pkg / "manifest.json").read_text(encoding="utf-8"))
+    measurements = json.loads((pkg / "measurements.json").read_text(encoding="utf-8"))
+    return review.build_review(manifest, measurements, _qc(case_id, version), _latest_plans(case_id, version, None))
+
+
+# ---------------------------------------------------------------- workspace bridge (portal <-> XR)
+
+@app.get("/cases/{case_id}/workspace")
+def get_workspace(case_id: str, since: int | None = Query(default=None, ge=0)) -> dict:
+    """Shared state for one case. With ?since=<revision>, returns {changed: false} when nothing is newer."""
+    _case_ok(case_id)
+    state = workspace.read(CASES_DIR, case_id)
+    if since is not None and since >= state["revision"]:
+        return {"case_id": case_id, "revision": state["revision"], "changed": False}
+    return {**state, "changed": True}
+
+
+@app.put("/cases/{case_id}/workspace")
+def put_workspace(case_id: str, patch: workspace.WorkspacePatch) -> dict:
+    """Merge a partial update (any of: twin_version, cut, layers, active_plan, selected_structure)."""
+    _case_ok(case_id)
+    if not list(CASES_DIR.glob(f"twin_{case_id}_v*/manifest.json")):
+        raise HTTPException(404, "case not found")
+    return {**workspace.apply(CASES_DIR, case_id, patch), "changed": True}

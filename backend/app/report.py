@@ -8,7 +8,7 @@ from __future__ import annotations
 import io
 from datetime import datetime, timezone
 
-REPORT_VERSION = "1"
+REPORT_VERSION = "2"
 
 LIMITATIONS = [
     "Research prototype. Not clinically validated; must not be used to direct patient care.",
@@ -49,7 +49,8 @@ def compare_rows(plans: list[dict], labels: dict[str, str]) -> dict:
     return {"tumour_ids": tumour_ids, "labels": labels, "rows": rows}
 
 
-def build(manifest: dict, measurements: dict, plans: list[dict], audit_entries: list[dict], audit_check: str) -> dict:
+def build(manifest: dict, measurements: dict, plans: list[dict], audit_entries: list[dict], audit_check: str,
+          qc: dict | None = None, case_review: dict | None = None) -> dict:
     labels = {s["id"]: s["label"] for s in manifest["structures"]}
     return {
         "report_version": REPORT_VERSION,
@@ -70,6 +71,8 @@ def build(manifest: dict, measurements: dict, plans: list[dict], audit_entries: 
         "measurements": measurements.get("measurements", []),
         "plans": plans,
         "comparison": compare_rows(plans, labels),
+        "quality": None if qc is None else {k: v for k, v in qc.items() if not k.startswith("_") and k not in ("meshes",)},
+        "case_review": case_review,
         "audit": {"check": audit_check, "recent": audit_entries[-15:]},
         "limitations": LIMITATIONS,
     }
@@ -175,6 +178,23 @@ def to_pdf(rep: dict) -> bytes:
             if r["warnings"]:
                 story.append(Paragraph(f"{r['name']}: " + " ".join(r["warnings"]), small))
 
+    cr = rep.get("case_review")
+    if cr:
+        story += [Paragraph("Case review (generated from stored values; no external service)", styles["Heading2"]),
+                  Paragraph(cr["case_summary"], small), Spacer(1, 2 * mm)]
+        for o in cr["observations"]:
+            story.append(Paragraph(f"<b>{o['topic']}.</b> {o['observation']} <i>Evidence: {o['evidence']} "
+                                   f"Uncertainty: {o['uncertainty']}</i>", small))
+        if cr["items_to_verify"]:
+            story += [Paragraph("Items to verify", styles["Heading3"])] + [Paragraph("- " + i, small) for i in cr["items_to_verify"][:30]]
+    q = rep.get("quality")
+    if q:
+        story += [Paragraph("Technical quality", styles["Heading2"]),
+                  Paragraph(f"Overall {q['overall_status']}; {q['review_points']} of {q['max_points']} provisional review points. {q['notice']}", small),
+                  table([["Category", "Status", "Points", "Findings"]] +
+                        [[c["name"], c["status"], f"{c['review_points']}/{c['weight']}",
+                          Paragraph(" ".join(c["findings"])[:600], small)] for c in q["categories"]],
+                        widths=[26 * mm, 30 * mm, 16 * mm, 98 * mm])]
     story += [Paragraph("Audit trail", styles["Heading2"]), Paragraph(f"Integrity check: {rep['audit']['check']}", small)]
     if rep["audit"]["recent"]:
         story.append(table([["#", "When (UTC)", "Who", "Action", "Twin"]] +

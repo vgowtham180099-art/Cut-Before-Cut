@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 from . import ircadb
-from .mesh import mask_to_mesh
+from .mesh import PRESMOOTH_MM, make_lod, mask_to_mesh
 from .measure import build_measurements
 from .package import hash_uid, write_package
 from .phantom import make_phantom
@@ -72,12 +72,15 @@ def build(ct_path: Path, labels_dir: Path, case_id: str, out_root: Path, dataset
         spec = spec_for(sid)
         mask = load_mask(path, ct)
         warnings += validate_mask(sid, mask)
-        mesh = mask_to_mesh(mask, spec.keep_largest_component, spec.smoothing_iterations, spec.target_faces)
+        mesh = mask_to_mesh(mask, spec.keep_largest_component, spec.smoothing_iterations,
+                            presmooth_mm=PRESMOOTH_MM.get(spec.type, 0.6))
+        lod1 = make_lod(mesh, spec.target_faces)   # headset-sized copy; None when LOD0 already fits
         masks[sid], meshes[sid], types[sid] = mask, mesh, spec.type
         r = {**default_review, **review.get(sid, {})}
-        structures.append({"id": sid, "spec": spec, "mesh": mesh,
+        structures.append({"id": sid, "spec": spec, "mesh": mesh, "mesh_lod1": lod1,
                            "review_status": r.get("review_status", "ai_unreviewed"), "reviewer": r.get("reviewer")})
-        _log(f"{sid}: {len(mesh.faces)} faces, watertight={mesh.is_watertight}")
+        _log(f"{sid}: {len(mesh.faces)} faces (LOD1 {len(lod1.faces) if lod1 is not None else 'same'}), "
+             f"watertight={mesh.is_watertight}")
 
     measurements = build_measurements(masks, meshes, types)
     source = {

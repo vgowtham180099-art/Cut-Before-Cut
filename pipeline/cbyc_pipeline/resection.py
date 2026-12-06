@@ -16,7 +16,7 @@ import SimpleITK as sitk
 from .coordinates import voxel_to_lps_mm
 
 METHOD = "voxel_halfspace (partial-volume weighting of voxels on the cut planes)"
-METHOD_VERSION = "3"  # 3: margins of removed tumours clamped at 0 with a warning
+METHOD_VERSION = "4"  # 4: per-segment resected volumes; 3: margins of removed tumours clamped at 0 with a warning
 MAX_PLANES = 3
 
 
@@ -122,6 +122,20 @@ def evaluate(geoms: dict[str, MaskGeometry], types: dict[str, str], plane_dicts:
             "margin_to_cut_mm": margin_mm,
         })
 
+    segments = []
+    for sid, t in sorted(types.items()):
+        if t != "segment" or sid not in geoms:
+            continue
+        g = geoms[sid]
+        frac = g.resected_fraction(planes)
+        removed_ml = float(frac.sum()) * g.voxel_ml
+        segments.append({
+            "structure": sid,
+            "volume_ml": round(g.volume_ml, 2),
+            "resected_ml": round(removed_ml, 2),
+            "fraction_resected": round(removed_ml / g.volume_ml, 4) if g.volume_ml else 0.0,
+        })
+
     transected = []
     liver_bounds = (liver.points.min(axis=0) - liver.voxel_diag_mm, liver.points.max(axis=0) + liver.voxel_diag_mm)
     for sid, t in types.items():
@@ -150,6 +164,7 @@ def evaluate(geoms: dict[str, MaskGeometry], types: dict[str, str], plane_dicts:
         "target_structure": target,
         "tumours": tumours,
         "transected_vessels": transected,
+        "segments": segments,
         "method": METHOD,
         "method_version": METHOD_VERSION,
         "computed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

@@ -25,6 +25,13 @@ _SPECS: dict[str, StructureSpec] = {
 }
 _TUMOR = StructureSpec("tumor", "Tumour", (0.95, 0.80, 0.20, 1.00), 8_000, 6, True)
 _TUMOR_ID = re.compile(r"^tumor_(\d{2})$")
+_SEGMENT_ID = re.compile(r"^liver_segment_([1-8])$")
+
+# Couinaud liver segments I to VIII, qualitative palette (opaque, shown inside the translucent liver)
+SEGMENT_COLORS = {
+    1: (0.894, 0.102, 0.110), 2: (0.216, 0.494, 0.722), 3: (0.302, 0.686, 0.290), 4: (0.596, 0.306, 0.639),
+    5: (1.000, 0.498, 0.000), 6: (0.651, 0.337, 0.157), 7: (0.969, 0.506, 0.749), 8: (0.400, 0.761, 0.647),
+}
 
 
 def spec_for(structure_id: str) -> StructureSpec:
@@ -34,7 +41,11 @@ def spec_for(structure_id: str) -> StructureSpec:
     if m:
         return StructureSpec(_TUMOR.type, f"Tumour {int(m.group(1))}", _TUMOR.color_rgba,
                              _TUMOR.target_faces, _TUMOR.smoothing_iterations, _TUMOR.keep_largest_component)
-    raise ValueError(f"Unsupported structure id '{structure_id}'. Supported: {sorted(_SPECS)} and tumor_NN.")
+    m = _SEGMENT_ID.match(structure_id)
+    if m:
+        n = int(m.group(1))
+        return StructureSpec("segment", f"Segment {n}", (*SEGMENT_COLORS[n], 0.85), 15_000, 8, True)
+    raise ValueError(f"Unsupported structure id '{structure_id}'. Supported: {sorted(_SPECS)}, tumor_NN and liver_segment_1..8.")
 
 
 def is_supported(structure_id: str) -> bool:

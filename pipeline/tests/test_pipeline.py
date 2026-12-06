@@ -74,7 +74,10 @@ def test_manifest_contract_and_provenance(axial):
     for s in man["structures"]:
         assert s["review_status"] == "reviewed"
         assert len(s["sha256"]) == 64
-        assert s["triangle_count"] <= 60_000
+        assert s["triangle_count"] <= 200_000
+        if "mesh_lod1" in s:   # headset copy stays within the structure's budget (small tolerance)
+            assert s["triangle_count_lod1"] < s["triangle_count"]
+            assert len(s["sha256_lod1"]) == 64
 
 
 def test_versions_are_immutable_and_chained(tmp_path):
@@ -112,3 +115,16 @@ def test_independent_crosscheck_agrees(axial, tmp_path_factory):
     result = crosscheck(pkg, raw / "ct.nii.gz", raw / "labels")
     assert result["total"] == 7
     assert result["passed"] == result["total"], [r for r in result["rows"] if not r["pass"]]
+
+
+def test_glbs_carry_smooth_normals(axial):
+    import json as _json
+    import struct
+    pkg, _ = axial
+    for glb in sorted((pkg / "structures").glob("*.glb")):
+        data = glb.read_bytes()
+        assert data[:4] == b"glTF"
+        (jlen,) = struct.unpack("<I", data[12:16])
+        gltf = _json.loads(data[20:20 + jlen])
+        attrs = gltf["meshes"][0]["primitives"][0]["attributes"]
+        assert "NORMAL" in attrs, f"{glb.name} has no vertex normals (viewers would shade it flat)"

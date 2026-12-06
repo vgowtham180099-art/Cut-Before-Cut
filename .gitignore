@@ -14,3 +14,6 @@ sample_cases/*
 
 # downloaded datasets (CC BY-NC-ND, never redistributed)
 data/
+
+# segmentation environment (multi-GB)
+seg/
